@@ -3387,8 +3387,9 @@ function closePicker() {
 }
 
 /** Puts the row up over a stretch of the page: for a place selected (to highlight it), or
-    for a highlight (to change it). */
-function openPicker(range, place, light) {
+    for a highlight (to change it). `within` is what is selected inside that highlight, if
+    the row came up for a selection there. */
+function openPicker(range, place, light, within) {
   closePicker();
   closeMenu();
   closePanel();
@@ -3436,13 +3437,15 @@ function openPicker(range, place, light) {
     node.append(swatch);
   }
   node.append(el('span', 'picker-line'), tool('pen', light?.note ? 'Edit note' : 'Add a note', () => writeNote(made())));
-  // A word, a name or a short phrase can be looked up, where there is a model to ask.
-  const at = place ?? light;
+  // A word, a name or a short phrase can be looked up, where there is a model to ask. (Inside
+  // a highlight, it is the words selected that are looked up and asked about, not the whole
+  // of the highlight.)
+  const at = place ?? within ?? light;
   if (lookable(at)) {
     node.append(tool('look', 'Look up', () => lookUp(range, at)));
   }
   // What is chosen can be asked about, in the chat beside the page.
-  const ask = tool('', 'Ask about this', () => (getSelection().removeAllRanges(), askAbout((place ?? light).text)));
+  const ask = tool('', 'Ask about this', () => (getSelection().removeAllRanges(), askAbout(at.text)));
   const star = el('span', 'icon asterisk', '*'); // the chat's mark, as in the top bar
   star.setAttribute('aria-hidden', 'true');
   ask.replaceChildren(star);
@@ -3477,9 +3480,10 @@ document.addEventListener('mouseup', (e) => {
     const place = chosen();
     if (place) {
       // What is selected wholly inside a highlight is that highlight's to change: the row is
-      // its own, as when it is clicked. (The shortest, where one lies inside another.)
+      // its own, as when it is clicked, but what it looks up or asks about is what is
+      // selected. (The shortest, where one lies inside another.)
       const inside = meeting(place).filter(({ at }) => at[0] <= place.start && at[1] >= place.end).sort((a, b) => a.at[1] - a.at[0] - (b.at[1] - b.at[0]))[0];
-      return openPicker(rangeOf(linesOf(rootOf(place.section)).nodes, place.start, place.end), inside ? null : place, inside?.light);
+      return openPicker(rangeOf(linesOf(rootOf(place.section)).nodes, place.start, place.end), inside ? null : place, inside?.light, inside ? place : null);
     }
     const light = !link && lightAt(x, y);
     if (light) openPicker(lit.get(light.id), null, light);

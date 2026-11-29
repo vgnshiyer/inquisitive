@@ -32,6 +32,10 @@
      ink is used. */
   --hover-fill: #ede2c9;
   --press-fill: #e5d7b8;
+  /* The chat's paper is this one a step brighter: what is mixed into it, and how much. On a
+     light paper that is white; on a dark one, the ink (below). */
+  --chat-with: #ffffff;
+  --chat-mix: 45%;
   --wash: 48%; /* how much of its colour a highlight lays over the page */
   --shade: 0%; /* and how much that colour is darkened first: on a paper of middling darkness (Dusk), where a pale wash would leave the ink hard to read */
   --select: rgba(31, 111, 229, 0.36); /* behind selected text: the one colour that is not paper, ink or a collection's */
@@ -87,6 +91,8 @@
     --press-mix: 9%;
     --hover-fill: initial;
     --press-fill: initial;
+    --chat-with: var(--ink);
+    --chat-mix: 5%;
     --wash: 42%;
     --select: rgba(74, 144, 240, 0.42);
     --tint: 12%;
@@ -149,12 +155,12 @@
 /* And each its own amounts of ink (see the root), worked out so that on every paper what is
    pointed at stands out by the same step, what is chosen by the same larger one, quiet text
    is as easy to read, and the ink is easy to read on a highlight. */
-[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; }
-[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #ede2c9; --press-fill: #e5d7b8; }
-[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; }
-[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; }
-[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: initial; --press-fill: initial; }
-[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; }
+[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --chat-with: #ffffff; --chat-mix: 0%; }
+[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #ede2c9; --press-fill: #e5d7b8; --chat-with: #ffffff; --chat-mix: 45%; }
+[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; --chat-with: #ffffff; --chat-mix: 25%; }
+[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
 
 /* The colours mixed from a paper and its ink, wherever either is given: at the root, on
    whatever wears a theme of its own, and in the chat, whose paper is its own (below). */
@@ -168,11 +174,12 @@
   --press: var(--press-fill, color-mix(in srgb, var(--ink) var(--press-mix), transparent));
 }
 
-/* The chat's paper: the page's, a step off it. (Given where the page's is, not in the chat,
-   which takes it for its own paper: there the two would each be made of the other.) */
+/* The chat's paper: the page's, a step brighter (on White, which has no brighter, the page's
+   own). (Given where the page's is, not in the chat, which takes it for its own paper: there
+   the two would each be made of the other.) */
 :root,
 [data-theme] {
-  --chat-paper: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --chat-paper: color-mix(in srgb, var(--chat-with) var(--chat-mix), var(--paper));
 }
 
 /* How light a turned-over page's marks are: about the theme's ink. */
@@ -4111,13 +4118,11 @@ body[data-chat] #chat {
   width: var(--chat-width);
   height: 100%;
   border-left: 1px solid var(--line);
-  /* It stands on a paper of its own, a step off the page's whatever the page's is, so that it
-     is told from the page and is still the quieter of the two. What is mixed from the paper
-     is mixed from this one here (above); and what is pointed at is the ink thinned, on every
-     paper, since the Light paper's own creams would be lost on it. */
+  /* It stands on a paper of its own, a step brighter than the page's whatever the page's is,
+     so that it is told from the page. What is mixed from the paper is mixed from this one
+     here (above); what is pointed at, and what is asked, are filled as in the rest of the
+     window: on the Light paper with its own creams, elsewhere with the ink thinned. */
   --paper: var(--chat-paper);
-  --hover-fill: initial;
-  --press-fill: initial;
   background: var(--paper);
 }
 
