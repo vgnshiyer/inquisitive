@@ -4433,6 +4433,7 @@ function fitField() {
 // or a passage is put over it or taken away. A thread that was at its end stays there.
 new ResizeObserver(() => {
   $('chat-inner').style.setProperty('--chat-foot', $('chat-form').offsetHeight + 12 + 'px');
+  fitQuote();
   toEnd(true);
 }).observe($('chat-form'));
 
@@ -4440,8 +4441,26 @@ new ResizeObserver(() => {
 function setQuote(text) {
   if (!talk) return;
   talk.quote = text;
-  $('chat-quoted').textContent = text;
   $('chat-quote').hidden = !text;
+  fitQuote();
+}
+
+/** The chip shows as much of the passage as it has room for on one line. A passage that is
+    too long is cut here and not by the stylesheet, so that the closing mark stands right
+    after the dots; the whole of it still goes with the question. */
+function fitQuote() {
+  const shown = $('chat-quoted');
+  const whole = talk?.quote ?? '';
+  const fits = (words) => ((shown.textContent = words), shown.scrollWidth <= shown.clientWidth);
+  if (!whole || $('chat-quote').hidden) return void (shown.textContent = whole);
+  if (fits(whole)) return;
+  let most = 0;
+  for (let over = whole.length; most < over; ) {
+    const half = (most + over + 1) >> 1;
+    if (fits(whole.slice(0, half).trimEnd() + '\u2026')) most = half;
+    else over = half - 1;
+  }
+  fits(whole.slice(0, most).trimEnd() + '\u2026');
 }
 
 /** The panel's name for the chat, and whether an answer is on its way (the button that asks then stops it). */

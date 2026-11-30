@@ -4294,19 +4294,15 @@ body.chat-sizing {
 }
 
 /* A passage of the page, quoted: a rule down its left, and no more than a few lines of it. */
-.chat-passage,
-#chat-quoted {
+.chat-passage {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  color: var(--soft);
-  font-size: calc(var(--text-size) - 1px);
-}
-
-.chat-passage {
   margin: 0 0 6px;
   padding-left: 9px;
   border-left: 2px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
   -webkit-line-clamp: 4;
 }
 
@@ -4659,29 +4655,60 @@ body.chat-sizing {
   background: var(--hover);
 }
 
+/* The passage that goes with the next question is a chip over the field: an arrow that says
+   it is what the question answers to, one line of it in quotation marks, and the button that leaves it out. Its corners follow the form's, 6px in. */
 #chat-quote {
   display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  margin: 4px 0 4px 10px;
-  padding-left: 9px;
-  border-left: 2px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  align-items: center;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 4px 0 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
 }
 
 #chat-quote[hidden] {
   display: none;
 }
 
+#chat-quote::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  background: var(--muted);
+  -webkit-mask: url(icons/reply-linear.svg) center / contain no-repeat;
+  mask: url(icons/reply-linear.svg) center / contain no-repeat;
+}
+
+/* (app.js cuts a passage that is too long for the line, and ends it with the dots.) */
 #chat-quoted {
-  flex: 1;
   min-width: 0;
-  -webkit-line-clamp: 2;
+  margin-right: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+#chat-quoted::before {
+  content: '\201C';
+}
+
+#chat-quoted::after {
+  content: '\201D';
 }
 
 #chat-quote .tool {
   width: 24px;
   height: 24px;
-  margin: -3px 0;
+  margin-left: auto;
+}
+
+/* (On the chip the button's fill is a step of ink, for Light's cream is the form's own colour.) */
+#chat-quote .tool:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 #chat-quote .tool .icon {
