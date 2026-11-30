@@ -955,7 +955,12 @@ body > main[hidden] {
   flex: 1;
   height: 2px;
   border-radius: 1px;
-  background: linear-gradient(to right, color-mix(in srgb, var(--ink) 62%, transparent) var(--done), color-mix(in srgb, var(--ink) 13%, transparent) var(--done));
+  background: linear-gradient(to right, var(--meter, color-mix(in srgb, var(--ink) 62%, transparent)) var(--done), color-mix(in srgb, var(--ink) 13%, transparent) var(--done));
+}
+
+/* In a collection, how far you are is drawn in the collection's colour; in none, in the ink. */
+.card:not([data-hue='7']) .meter {
+  --meter: var(--hue);
 }
 
 /* On the Finished page, in place of the line: when it was finished. */
