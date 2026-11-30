@@ -1,8 +1,17 @@
-# Inquisitive
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo-light.png" alt="inquisitive*" height="84">
+  </picture>
+</h1>
 
 A reading app and personal library for the Mac. It keeps your books, PDFs and saved
 articles in one place, opens them in a quiet reader, and lets you ask a model about what
 you are reading, using a subscription or key you already have.
+
+<p align="center">
+  <img src="docs/home-light.png" alt="Home in Inquisitive: what to carry on with and what was added lately, with the collections in the sidebar" width="860">
+</p>
 
 ## What it does
 
@@ -92,3 +101,4 @@ stored once under the name `inquisitive` (`release.sh` says how).
 | `pi.js` | Asking a model through the pi libraries, tool use included |
 | `renderer/` | The window itself: library, reader, chat, settings |
 | `test/` | The off-screen tests and what they are held against |
+| `docs/` | The pictures on this page |
