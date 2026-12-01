@@ -2372,7 +2372,7 @@ $('reading').addEventListener('scroll', () => {
 // A book's own notes. A link to one shows it at its number, in place of going to it. Such a
 // link is one the book calls a note's number; or one that leads to a stretch of the book
 // which has a link back to where it came from, as a note has.
-let noter = null; // the note, when one is up: its element, and the link it is for
+let noter = null; // the note, when one is up: its element, and the link it is for (or, for a looked-up meaning, whether it is still in sight, and what calls the asking off)
 let dropped = null; // the link whose note the press now under way put away (pressing a number again closes its note)
 const MOST_NOTE = 4000; // letters: what is longer is no note, or is better read where it is
 const NUMBER = /^[[(]?[\w*†‡§¶‖#]{1,6}[\])]?[.:]?$/; // a way back that is the note's own number: "1", "[12]", "*"
@@ -2520,14 +2520,16 @@ $('page').addEventListener('click', (e) => {
   follow(link);
 });
 
-// A press anywhere but on the note puts it away; so do scrolling and a change in the window's size.
+// A press anywhere but on the note puts it away; so do scrolling and a change in the window's
+// size. (A looked-up meaning goes with its words when the page is scrolled, and is put away
+// only once it is out of sight: lookUp.)
 document.addEventListener('mousedown', (e) => {
   dropped = null;
   if (!noter || noter.node.contains(e.target)) return;
   if (e.target.closest?.('a') === noter.link) dropped = noter.link;
   closeNote();
 }, true);
-$('reading').addEventListener('scroll', closeNote, { passive: true });
+$('reading').addEventListener('scroll', () => noter?.seen?.() || closeNote(), { passive: true });
 window.addEventListener('resize', closeNote);
 
 // The contents: a book's chapters, in a menu hung from the top bar's contents button, open at
@@ -3142,6 +3144,13 @@ function closeFind() {
   settle();
 }
 
+/** Puts find away whole, as Escape does: its panel, and what it marked on the page. */
+function endFind() {
+  if (finder) clearTimeout(finder.wait), (finder.wait = 0); // (what was typed last is not looked for)
+  closeFind();
+  look('');
+}
+
 function openFind() {
   if (!book) return;
   if (finder) return finder.field.select();
@@ -3647,19 +3656,29 @@ function lookable(at) {
   return Boolean(words) && words.length <= 80 && words.split(' ').length <= MOST_LOOKED && canAsk();
 }
 
+/** What was said of some words, as the card shows it: plain, on one run of lines, and no
+    longer than a card holds. */
+const meant = (said) => String(said ?? '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
+
+const coming = new Map(); // the meanings being asked for, by their key: what hears each as it comes
+window.api.connections?.onSaid?.((key, said) => coming.get(key)?.(said));
+
 /** Asks the model in use what some words mean where they stand. Gives { text }, { error } or
-    { cancelled }. */
-async function askMeaning(key, item, around, words) {
+    { cancelled }; `hear` is handed what is said as it comes, whole so far. */
+async function askMeaning(key, item, around, words, hear) {
   const text = `Reading: ${item.title}${item.author ? ', by ' + item.author : ''}\n\nPassage:\n${around}\n\nMarked: ${words}`;
-  const said = await window.api.connections.once(key, { system: MEANING, text });
+  coming.set(key, (said) => hear(meant(said)));
+  const said = await window.api.connections.once(key, { system: MEANING, text, live: true });
+  coming.delete(key);
   if (!said?.ok) return said?.cancelled ? { cancelled: true } : { error: said?.error || 'That did not work. Try again.' };
-  const plain = String(said.text ?? '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
+  const plain = meant(said.text);
   return plain ? { text: plain } : { error: 'That did not work. Try again.' };
 }
 
 /** Looks up a stretch of the page, shown by `range`: the card goes up under its last line
     (over its first if there is no room beneath), the words on it and the asterisk ticking
-    until what they mean is had. */
+    until what they mean begins to come; it is then shown as it comes. The card lies on the
+    page, and so goes with its words when the page is scrolled. */
 function lookUp(range, at) {
   closeNote();
   const all = linesOf(rootOf(at.section)).text;
@@ -3670,29 +3689,56 @@ function lookUp(range, at) {
   node.setAttribute('role', 'note');
   const said = el('p', 'lookup-said');
   said.setAttribute('aria-live', 'polite');
+  said.setAttribute('aria-busy', 'true'); // (read out once it is whole, not a word at a time)
   said.append(tick());
   node.append(el('p', 'lookup-words', words), said);
-  document.body.append(node);
+  const reading = $('reading');
+  reading.append(node);
   // (Which side it is on is settled once, for a card as tall as it is likely to get, so that
   // it does not change sides when what was asked for arrives.)
-  const boxes = [...range.getClientRects()].filter((box) => box.width && box.height);
+  const drawn = () => [...range.getClientRects()].filter((box) => box.width && box.height);
+  const boxes = drawn();
   if (!boxes.length) return node.remove();
-  const first = boxes[0];
-  const last = boxes[boxes.length - 1];
-  const under = last.bottom + 8 + Math.max(node.getBoundingClientRect().height, 110) <= innerHeight - 12;
+  const under = boxes[boxes.length - 1].bottom + 8 + Math.max(node.getBoundingClientRect().height, 110) <= innerHeight - 12;
+  // It is placed from the corner of what scrolls, by where its words now are in the window.
   const set = () => {
+    const now = drawn();
+    if (!now.length) return;
+    const first = now[0];
+    const last = now[now.length - 1];
     const mine = node.getBoundingClientRect();
-    node.style.left = Math.max(12, Math.min((under ? last : first).left, innerWidth - mine.width - 12)) + 'px';
-    node.style.top = (under ? last.bottom + 8 : Math.max(12, first.top - mine.height - 8)) + 'px';
+    const area = reading.getBoundingClientRect();
+    const over = first.top - mine.height - 8;
+    node.style.left = Math.max(area.left + 12, Math.min((under ? last : first).left, area.right - mine.width - 12)) - area.left + reading.scrollLeft + 'px';
+    // (Read in pages, nothing scrolls: a card with no room over its words is kept in the window.)
+    node.style.top = (under ? last.bottom + 8 : book.leaf ? Math.max(12, over) : over) - area.top + reading.scrollTop + 'px';
   };
   set();
+  // Scrolled, it stays until it and its words are both out of sight.
+  const seen = () => {
+    const area = reading.getBoundingClientRect();
+    return [...drawn(), node.getBoundingClientRect()].some((box) => box.bottom > area.top && box.top < area.bottom);
+  };
   let asking = true;
-  noter = { node, link: null, shut: () => asking && window.api.connections.cancel(key) };
-  askMeaning(key, book.item, around, words).then((answer) => {
+  noter = { node, link: null, seen, shut: () => asking && window.api.connections.cancel(key) };
+  // What has come of it is shown once for each frame of the screen, however fast it comes.
+  let so = '';
+  let due = 0;
+  const hear = (text) => {
+    so = text;
+    due ||= requestAnimationFrame(() => {
+      due = 0;
+      if (!asking || noter?.node !== node || !so) return;
+      said.textContent = so;
+      set();
+    });
+  };
+  askMeaning(key, book.item, around, words, hear).then((answer) => {
     asking = false;
     if (noter?.node !== node || answer.cancelled) return;
     said.textContent = answer.text ?? answer.error;
     said.classList.toggle('wrong', !answer.text);
+    said.removeAttribute('aria-busy');
     set();
   });
 }
@@ -5592,7 +5638,7 @@ window.addEventListener('keydown', (e) => {
   else if (menu) closeMenu(); // or closes a menu,
   else if (dialog) closeDialog(); // or a dialog,
   else if (panel) closePanel(); // or the text panel,
-  else if (finder) closeFind(); // or the find panel,
+  else if (finder || find) endFind(); // or find: its panel, and what it marked on the page,
   else if (lister) closeLights(); // or the list of highlights,
   else if (talk) closeChat(); // or the chat,
   else if (open) showLibrary(); // or what is being read,

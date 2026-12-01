@@ -671,13 +671,15 @@ function stop(id) {
 /** Asks the model in use one thing, apart from any chat: nothing of it is kept. `system` is
     what the model is told of its part (the usual, if none is given) and `text` what is asked.
     Gives { ok: true, text, model } (the name of the model that answered), { ok: false,
-    error }, or { ok: false, cancelled: true } if it was called off (stop, under `key`). */
-function once(key, { system, text } = {}) {
+    error }, or { ok: false, cancelled: true } if it was called off (stop, under `key`).
+    `hear`, if there is one, is handed the answer's words as they come, whole so far. */
+function once(key, { system, text } = {}, hear) {
   const asked = String(text ?? '').trim();
   if (!asked) return Promise.resolve({ ok: false, error: 'There is nothing to ask.' });
   return new Promise((resolve) => {
+    let said = '';
     const heard = (part) => {
-      if (part.delta) return;
+      if (part.delta) return void hear?.((said += part.delta));
       resolve(part.done ? { ok: true, text: part.text, model: part.model } : part.stopped ? { ok: false, cancelled: true } : { ok: false, error: part.error });
     };
     ask(key, { system: String(system || BRIEF), messages: [{ role: 'user', text: asked }] }, heard).catch((error) => resolve({ ok: false, error: error.message }));
@@ -772,8 +774,12 @@ function listen() {
     if (model) keep({ ...s, model: { provider, id: model.id, name: model.name } });
     return view();
   });
-  // One question to the model in use, kept nowhere (as sorting the library asks).
-  ipcMain.handle('connections:once', (event, key, request) => once(String(key), request ?? {}));
+  // One question to the model in use, kept nowhere (as sorting the library asks). One asked
+  // with `live` is told of its answer as it comes, under its key: the words, whole so far.
+  ipcMain.handle('connections:once', (event, key, request) => {
+    const hear = (said) => !event.sender.isDestroyed() && event.sender.send('connections:said', String(key), said);
+    return once(String(key), request ?? {}, request?.live ? hear : undefined);
+  });
   ipcMain.on('connections:cancel', (event, key) => stop(key));
   // Where Claude Code is to be had. (A test run off-screen opens nothing.)
   ipcMain.on('connections:page', () => !headless && shell.openExternal(CLAUDE.page));

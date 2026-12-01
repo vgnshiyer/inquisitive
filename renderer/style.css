@@ -3005,8 +3005,12 @@ label.filing-row {
 /* ---------- looking up a word ---------- */
 /* What some words mean, on a card as a book's own note is (.notepop): the words, then what
    was said of them; until it is had, the app's asterisk, ticking. As wide from the start as
-   it will be, so that it does not grow when the answer comes. */
+   it will be, so that it does not grow wider as the answer comes. It lies on the page
+   (app.js puts it in what scrolls), so it goes with its words when the page is scrolled, and
+   under the top bar as they do. */
 .notepop.lookup {
+  position: absolute;
+  z-index: auto;
   width: min(320px, calc(100vw - 24px));
 }
 

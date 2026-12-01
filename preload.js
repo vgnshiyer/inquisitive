@@ -68,8 +68,10 @@ contextBridge.exposeInMainWorld('api', {
     model: (provider, id) => ipcRenderer.invoke('connections:model', provider, id),
     /** Choose how much the model thinks before it answers: 'low', 'medium', 'high', or null for as much as it does by itself. */
     effort: (level) => ipcRenderer.invoke('connections:effort', level),
-    /** Ask the model in use one thing, apart from any chat (nothing of it is kept): `request` is { system, text }. Gives { ok: true, text, model }, { ok: false, error }, or { ok: false, cancelled: true } after `cancel(key)`. */
+    /** Ask the model in use one thing, apart from any chat (nothing of it is kept): `request` is { system, text }. Gives { ok: true, text, model }, { ok: false, error }, or { ok: false, cancelled: true } after `cancel(key)`. With `live: true` in the request, `onSaid` hears the answer as it comes. */
     once: (key, request) => ipcRenderer.invoke('connections:once', String(key), request),
+    /** Hear the answer to a one-off question asked with `live`, as it comes: (key, text), its words whole so far. */
+    onSaid: (hear) => ipcRenderer.on('connections:said', (event, key, text) => hear(key, text)),
     /** Call off a sign-in, a check, a listing or a one-off question that is under way, by its key. */
     cancel: (key) => ipcRenderer.send('connections:cancel', String(key)),
     /** Open the page Claude Code is to be had from. */
