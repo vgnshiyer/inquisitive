@@ -58,9 +58,9 @@
   --title-size: 22px; /* a card's title */
   --title-weight: 500; /* headings and card titles */
   --card-radius: 14px;
-  --card-ratio: 0.9; /* a card's width over its height: 9 to 10 */
-  --card-min: 208px; /* the narrowest a card gets before a row takes one fewer */
-  --card-gap: 18px;
+  --card-width: 232px; /* a card is one size on every page, in any window: 9 to 10, near enough */
+  --card-height: 258px;
+  --card-gap: 20px; /* (five cards and their gaps are the page's full width) */
   --card-pad: 16px;
   --card-line: 14%; /* how strong a card's outline is */
   --card-lift: 3px; /* how far a card rises when pointed at */
@@ -907,7 +907,7 @@ body > main[hidden] {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+  grid-template-columns: repeat(auto-fill, var(--card-width)); /* as many as fit: a card is never stretched */
   gap: var(--card-gap);
 }
 
@@ -916,7 +916,7 @@ body > main[hidden] {
 .card {
   display: flex;
   flex-direction: column;
-  aspect-ratio: var(--card-ratio);
+  height: var(--card-height);
   min-width: 0;
   padding: calc(var(--card-pad) - 2px) var(--card-pad) calc(var(--card-pad) - 3px);
   border: 1px solid color-mix(in srgb, var(--ink) var(--card-line), transparent);
@@ -1160,21 +1160,6 @@ body > main[hidden] {
 .recall:hover .recall-from,
 .recall:focus-visible .recall-from {
   color: var(--ink);
-}
-
-/* A short card: the same parts as any card, without the height. */
-.cards.short .card {
-  min-height: 148px;
-  aspect-ratio: auto;
-}
-
-.cards.short .card-title {
-  -webkit-line-clamp: 2;
-}
-
-.cards.short .card-author {
-  margin-bottom: 14px;
-  -webkit-line-clamp: 1;
 }
 
 /* ---------- the Finished page ---------- */

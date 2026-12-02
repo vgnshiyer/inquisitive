@@ -615,7 +615,7 @@ function finishedByMonth(list) {
     const era = el('section', 'era');
     const said = el('div', 'era-when');
     said.append(el('span', 'era-name', name), el('span', 'count', String(among.length)));
-    era.append(said, el('span', 'era-mark'), grid(among, 'short', true));
+    era.append(said, el('span', 'era-mark'), grid(among, true));
     made.append(era);
   }
   return [made];
@@ -693,8 +693,8 @@ function cardMenu(item) {
   ];
 }
 
-function grid(list, className, dated) {
-  const made = el('div', className ? 'cards ' + className : 'cards');
+function grid(list, dated) {
+  const made = el('div', 'cards');
   made.append(...list.map((item) => card(item, dated)));
   return made;
 }
@@ -710,7 +710,7 @@ function band(name, body, count) {
 }
 
 /** What to carry on with: the started item you had open last, then the next few, in a row
-    of short cards. One left unopened for a month drops out, though the count is of all you have
+    of cards. One left unopened for a month drops out, though the count is of all you have
     started. After it, what is close to finishing: whatever else you are most of the way
     through, the furthest first, however long ago it was opened. (The one you had open last
     leads Continue however far through it is.) Gives the sections, and the items shown in them. */
@@ -723,11 +723,11 @@ function going() {
   const under = [];
   if (lead) {
     const more = rest.filter((item) => daysSince(when(item.opened)) <= STALE).slice(0, MORE);
-    bands.push(band('Continue', grid([lead, ...more], 'short'), rest.length + 1));
+    bands.push(band('Continue', grid([lead, ...more]), rest.length + 1));
     under.push(lead, ...more);
   }
   if (near.length) {
-    bands.push(band('Close to finishing', grid(near.slice(0, CLOSE), 'short'), near.length));
+    bands.push(band('Close to finishing', grid(near.slice(0, CLOSE)), near.length));
     under.push(...near.slice(0, CLOSE));
   }
   return { bands, under, led: Boolean(lead) };
@@ -1094,7 +1094,7 @@ function dragCard(item, held, down, now) {
     const from = held.closest('.band');
     if (!over || over === from) return;
     let cards = over.querySelector('.cards');
-    if (!cards) over.append((cards = el('div', 'cards short')));
+    if (!cards) over.append((cards = el('div', 'cards')));
     cards.insertBefore(held, [...cards.children].find((other) => order(item, other.item) < 0) ?? null);
     // A shelf says it is empty only while it is.
     for (const shelf of [over, from]) {
@@ -1111,7 +1111,7 @@ function dragCard(item, held, down, now) {
 }
 
 /** One collection's shelf: a dot that changes its colour, its name (type over it to rename
-    it), how many of its items are showing, a rule, and those items as short cards. Items in
+    it), how many of its items are showing, a rule, and those items as cards. Items in
     no collection get a shelf too, which has no dot and no name to change. (The shelves are
     put in another order on the rail.) */
 function shelf(collection, list) {
@@ -1176,7 +1176,7 @@ function shelf(collection, list) {
   }
   made.append(head);
   if (collection && palette === collection.id) made.append(swatches(collection));
-  if (list.length) made.append(grid(list, 'short'));
+  if (list.length) made.append(grid(list));
   else if (collection && !items.some((item) => item.collection === collection.id)) made.append(el('p', 'band-none', 'Nothing in this collection yet'));
   else made.append(none(looks.collections, 'here'));
   return made;
