@@ -63,6 +63,7 @@
   --card-gap: 20px; /* (five cards and their gaps are the page's full width) */
   --card-pad: 16px;
   --card-line: 14%; /* how strong a card's outline is */
+  --rule-width: 1.5px; /* how thick the sidebar's outline, a band's rule and the filters' outlines are */
   --card-lift: 3px; /* how far a card rises when pointed at */
   --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other face */
   --read-font: var(--font); /* the face of what is being read: --font or --font-serif */
@@ -173,6 +174,7 @@
   --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent); /* the one outline colour */
   --hover: var(--hover-fill, color-mix(in srgb, var(--ink) var(--hover-mix), transparent));
   --press: var(--press-fill, color-mix(in srgb, var(--ink) var(--press-mix), transparent));
+  --rule: var(--hover); /* the sidebar's outline, a band's rule and the filters' outlines: the colour of what is pointed at */
 }
 
 /* The chat's paper: the page's, a step brighter (on White, which has no brighter, the page's
@@ -399,7 +401,7 @@ body[data-view='settings'] #library-tools {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid var(--line);
+  border: var(--rule-width) solid var(--rule);
   border-left: 0;
   border-radius: 0 var(--card-radius) var(--card-radius) 0;
   pointer-events: none;
@@ -1099,9 +1101,9 @@ body > main[hidden] {
 .band-head::after {
   content: '';
   flex: 1;
-  height: 1px;
+  height: var(--rule-width);
   margin-left: 6px;
-  background: var(--line);
+  background: var(--rule);
 }
 
 /* One of your highlights, on Home: the words, washed with their colour as they are on the
@@ -1338,7 +1340,7 @@ body > main[hidden] {
 .sort {
   height: 30px;
   padding: 0 13px;
-  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border: var(--rule-width) solid var(--rule);
   border-radius: 15px;
   background: transparent;
   color: var(--soft);

@@ -3426,7 +3426,7 @@ function closePicker() {
   hideTip();
 }
 
-/** Puts the row up over a stretch of the page: for a place selected (to highlight it), or
+/** Puts the row up by a stretch of the page: for a place selected (to highlight it), or
     for a highlight (to change it). `within` is what is selected inside that highlight, if
     the row came up for a selection there. */
 function openPicker(range, place, light, within) {
@@ -3493,13 +3493,34 @@ function openPicker(range, place, light, within) {
   if (light) node.append(tool('bin', 'Remove highlight', () => (getSelection().removeAllRanges(), removeLight(light))));
   node.addEventListener('mousedown', (e) => e.preventDefault()); // a press on it leaves what is selected as it is
   document.body.append(node);
-  // Over the first line of the stretch, their left edges together; under its last line if
-  // there is no room above. Either way, in the window.
+  // For a selection, beside the end the pointer let go of: selected forwards, as it mostly is,
+  // that is under its last line, about where it ends (and so over nothing that is selected);
+  // selected backwards, over its first line, about where it starts. For a highlight that was
+  // clicked, over its first line, their left edges together. Where there is no room on that
+  // side of the line it goes to the line's other side, and either way it is in the window.
   const boxes = range.getClientRects();
   const mine = node.getBoundingClientRect();
-  const above = boxes[0].top - mine.height - 8;
-  node.style.left = Math.max(8, Math.min(boxes[0].left, innerWidth - mine.width - 8)) + 'px';
-  node.style.top = (above >= 8 ? above : Math.min(boxes[boxes.length - 1].bottom + 8, innerHeight - mine.height - 8)) + 'px';
+  const lead = boxes[0];
+  const tail = boxes[boxes.length - 1];
+  const chose = getSelection();
+  let forwards = false;
+  if ((place || within) && chose.rangeCount && !chose.isCollapsed) {
+    // (A range from where the selection was begun to where it was let go is empty if that is backwards.)
+    const drawn = document.createRange();
+    drawn.setStart(chose.anchorNode, chose.anchorOffset);
+    drawn.setEnd(chose.focusNode, chose.focusOffset);
+    forwards = !drawn.collapsed;
+  }
+  const kept = (left) => Math.max(8, Math.min(left, innerWidth - mine.width - 8)) + 'px';
+  if (forwards) {
+    const under = tail.bottom + 8;
+    node.style.left = kept(tail.right - mine.width / 2);
+    node.style.top = (under + mine.height <= innerHeight - 8 ? under : Math.max(8, tail.top - mine.height - 8)) + 'px';
+  } else {
+    const above = lead.top - mine.height - 8;
+    node.style.left = kept(place || within ? lead.left - mine.width / 2 : lead.left);
+    node.style.top = (above >= 8 ? above : Math.min(tail.bottom + 8, innerHeight - mine.height - 8)) + 'px';
+  }
   picker = node;
 }
 
