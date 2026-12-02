@@ -3,21 +3,18 @@
    them (the window, the top bar, a PDF's sheets, the text) reads them as they go, and so is
    always the same colour as everything else. Nothing has a fade of its own to fall out of
    step with. */
-@property --paper { syntax: '<color>'; inherits: true; initial-value: #f6f1e6; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #efede8; }
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #40332a; }
 @property --raised { syntax: '<color>'; inherits: true; initial-value: #fbf9f4; }
 @property --leaf-light { syntax: '<number>'; inherits: true; initial-value: 0.9; }
 @property --leaf-opacity { syntax: '<number>'; inherits: true; initial-value: 1; }
-/* And the light that falls on the window from above (see the body), which comes and goes by
-   degrees as a book is closed and opened. */
-@property --lit { syntax: '<color>'; inherits: true; initial-value: transparent; }
 /* The rail's width is a length in its own right for the same reason: the rail and the page
    beside it both read it as it changes, so they move as one. */
 @property --rail-width { syntax: '<length>'; inherits: true; initial-value: 56px; }
 
 :root {
   /* Colours: cream paper and a brown ink. Everything else is mixed from these. */
-  --paper: #f6f1e6;
+  --paper: #efede8;
   --ink: #40332a;
   /* How much ink goes into each of those. The amounts differ from paper to paper (below), so
      that each reads as strongly on every one: the same step for what is pointed at, the same
@@ -30,8 +27,11 @@
   /* In the app's own light (and the Light theme, which is its paper) those two are creams
      in their own right, in place of the ink thinned. Elsewhere these are not set, and the
      ink is used. */
-  --hover-fill: #ede2c9;
-  --press-fill: #e5d7b8;
+  --hover-fill: #e3d8c3;
+  --press-fill: #dbcdb2;
+  /* So is its quieter text a colour in its own right there (and in the app's own dark),
+     in place of the ink mixed with the paper. */
+  --soft-ink: #6f6353;
   /* The chat's paper is this one a step brighter: what is mixed into it, and how much. On a
      light paper that is white; on a dark one, the ink (below). */
   --chat-with: #ffffff;
@@ -44,7 +44,6 @@
   --shadow: 0 10px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06); /* and what it casts */
   --shadow-small: 0 4px 14px rgba(0, 0, 0, 0.1); /* what a tip casts */
   --veil: rgba(64, 51, 42, 0.28); /* what dims the window behind a dialog: the ink, thinly */
-  --light: color-mix(in srgb, #fff 40%, transparent); /* the light from above, at the top of the window: on a light paper, white, thinly */
   --danger: #b8442f; /* for what removes something */
 
   /* Type: a serif for titles, a grotesk for everything else, a mono for numbers. */
@@ -82,15 +81,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #181613;
-    --ink: #ece6da;
+    --paper: #1a1a1a;
+    --ink: #ebebeb;
     --soft-mix: 66%;
     --muted-mix: 44%;
     --line-mix: 14%;
     --hover-mix: 6%;
     --press-mix: 9%;
-    --hover-fill: initial;
-    --press-fill: initial;
+    /* (white, thinly: on the paper it comes to #242424, and then #292929; on a menu or the
+       chat, whose surfaces are a step lighter, it is still a step lighter than they are) */
+    --hover-fill: rgb(255 255 255 / 4.37%);
+    --press-fill: rgb(255 255 255 / 6.6%);
+    --soft-ink: #b3b3b3;
     --chat-with: var(--ink);
     --chat-mix: 5%;
     --wash: 42%;
@@ -100,7 +102,6 @@
     --shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
     --shadow-small: 0 4px 16px rgba(0, 0, 0, 0.45);
     --veil: rgba(0, 0, 0, 0.5);
-    --light: color-mix(in srgb, var(--ink) 4%, transparent); /* on a dark paper, the ink, more thinly still */
     --danger: #e8907c;
     --tone: dark;
     color-scheme: dark;
@@ -111,10 +112,10 @@
    something is being read the window wears the one chosen (app.js marks the root); the dots
    that choose between them wear theirs always. Light and Dark are the app's own. */
 [data-theme='white'] { --paper: #ffffff; --ink: #1c1b1a; }
-[data-theme='light'] { --paper: #f6f1e6; --ink: #40332a; }
+[data-theme='light'] { --paper: #efede8; --ink: #40332a; }
 [data-theme='sepia'] { --paper: #eadfc8; --ink: #3a2f22; }
 [data-theme='dusk'] { --paper: #3b3936; --ink: #cfc9bd; }
-[data-theme='dark'] { --paper: #181613; --ink: #ece6da; }
+[data-theme='dark'] { --paper: #1a1a1a; --ink: #ebebeb; }
 [data-theme='black'] { --paper: #000000; --ink: #cfc9bd; }
 
 /* The things that change colour quickly when pointed at would chase a paper and ink that are
@@ -155,19 +156,19 @@
 /* And each its own amounts of ink (see the root), worked out so that on every paper what is
    pointed at stands out by the same step, what is chosen by the same larger one, quiet text
    is as easy to read, and the ink is easy to read on a highlight. */
-[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --chat-with: #ffffff; --chat-mix: 0%; }
-[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #ede2c9; --press-fill: #e5d7b8; --chat-with: #ffffff; --chat-mix: 45%; }
-[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; --chat-with: #ffffff; --chat-mix: 25%; }
-[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
-[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
-[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: #ffffff; --chat-mix: 0%; }
+[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #e3d8c3; --press-fill: #dbcdb2; --soft-ink: #6f6353; --chat-with: #ffffff; --chat-mix: 45%; }
+[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: #ffffff; --chat-mix: 25%; }
+[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: rgb(255 255 255 / 4.37%); --press-fill: rgb(255 255 255 / 6.6%); --soft-ink: #b3b3b3; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: var(--ink); --chat-mix: 5%; }
 
 /* The colours mixed from a paper and its ink, wherever either is given: at the root, on
    whatever wears a theme of its own, and in the chat, whose paper is its own (below). */
 :root,
 [data-theme],
 #chat-inner {
-  --soft: color-mix(in srgb, var(--ink) var(--soft-mix), var(--paper));
+  --soft: var(--soft-ink, color-mix(in srgb, var(--ink) var(--soft-mix), var(--paper)));
   --muted: color-mix(in srgb, var(--ink) var(--muted-mix), var(--paper));
   --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent); /* the one outline colour */
   --hover: var(--hover-fill, color-mix(in srgb, var(--ink) var(--hover-mix), transparent));
@@ -206,12 +207,7 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 44px minmax(0, 1fr);
-  /* The window is lit from above: lightest at its top, and the paper's own colour from a
-     little past halfway down. The rail and the page stand on it alike. Not while something
-     is being read (below): a book's page is one even paper. */
-  --lit: var(--light);
-  background: linear-gradient(to bottom, var(--lit), transparent 60%) var(--paper);
-  transition: --lit var(--slide);
+  background: var(--paper); /* one even paper, from the top of the window to its foot */
   color: var(--ink);
   font: 400 var(--text-size) / 1.4 var(--font);
   letter-spacing: -0.01em;
@@ -255,9 +251,7 @@ button:not(:disabled) {
   left: var(--rail-width);
   z-index: 1;
   height: 58px;
-  /* (the paper as it is at the top of the window, with the light on it: as much of the light
-     as there is of the paper, the rest of each being what shows through from beneath) */
-  background: linear-gradient(color-mix(in srgb, var(--lit) 82%, transparent), color-mix(in srgb, var(--lit) 82%, transparent)), color-mix(in srgb, var(--paper) 82%, transparent);
+  background: color-mix(in srgb, var(--paper) 82%, transparent); /* (the paper, the rest being what shows through from beneath) */
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   -webkit-mask-image: linear-gradient(to bottom, #000 36px, transparent);
@@ -384,6 +378,7 @@ body[data-view='settings'] #library-tools {
 /* One icon for each way of looking at the library; settings at the foot. */
 
 #rail {
+  position: relative; /* (for its outline) */
   grid-row: 2; /* under the bar, beside the page (which has the window's whole height) */
   grid-column: 1;
   display: flex;
@@ -391,9 +386,23 @@ body[data-view='settings'] #library-tools {
   gap: 4px;
   width: var(--rail-width);
   min-height: 0;
-  padding: 6px 10px 12px;
+  margin-bottom: 8px; /* its outline closes a little over the foot of the window */
+  padding: 6px 10px 10px; /* as much under its last tab as beside it */
   overflow: hidden;
   transition: padding var(--slide), opacity var(--slide), visibility 0s;
+}
+
+/* The rail's outline: it starts at the window's left edge, runs over the rail, down its
+   right side and back under it, and is curved at both right corners as a card's are. It is
+   drawn over the rail and takes no room, so the tabs keep their size and place. */
+#rail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 var(--card-radius) var(--card-radius) 0;
+  pointer-events: none;
 }
 
 /* How wide the rail is: slim, wide, or (while reading) not there. It changes by degrees, and
@@ -409,7 +418,6 @@ body[data-rail='wide'] {
 
 body[data-screen='reading'] {
   --rail-width: 0px;
-  --lit: transparent;
 }
 
 /* While reading, the rail slides away, and slides back when you leave. */
@@ -689,8 +697,8 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
 
 /* Over the tabs: the app's mark, in a row as tall as a tab and set a little apart from them.
    Slim, it is the asterisk of its name, where a tab's icon would be; wide, the name as its
-   logo has it (opening.css), its left edge on the icons' own. Both are always there: as the
-   rail slides, the one goes before the other comes. */
+   logo has it (opening.css), its left edge on the icons' own. The asterisk is one letter in
+   both: as the rail slides it goes to the end of the name, and comes back. */
 #rail-mark {
   position: relative;
   display: flex;
@@ -702,12 +710,11 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   overflow: hidden;
   color: var(--ink);
   white-space: nowrap;
+  --mark-out: 0.22s; /* how long the name takes to come out: as long as the rail takes to open (--slide) */
 }
 
-#rail-mark .icon.asterisk {
-  transition: opacity 0.1s ease 0.12s;
-}
-
+/* The name, as its logo has it. Its asterisk is always there; its word makes room for itself
+   from its first letter as the rail opens, and gives it up again as the rail closes. */
 #rail-mark .name {
   position: absolute;
   top: 0;
@@ -719,34 +726,60 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   font: 400 21px / 1 'Fraunces Logo', var(--font-title);
   font-optical-sizing: none;
   font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
-  opacity: 0;
-  transition: opacity 0.1s ease;
 }
 
-body[data-rail='wide'] #rail-mark .icon.asterisk {
-  opacity: 0;
-  transition-delay: 0s;
+#rail-mark .word {
+  flex: none;
+  width: 0; /* (its letters are set past it, where they wait unseen) */
+  transition: width var(--slide); /* closing, in step with the rail, which would otherwise overtake the asterisk */
 }
 
-body[data-rail='wide'] #rail-mark .name {
+body[data-rail='wide'] #rail-mark .word {
+  width: var(--mark-word, auto); /* its own width, which app.js measures (a width that is a length can be gone to by degrees) */
+  transition: width var(--mark-out) cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+/* Its letters come whole, one after another, as if typed: each as the asterisk gets past it,
+   and each goes just before the asterisk comes back to it. When that is, as a part of the whole time,
+   app.js works out for each letter from where it stands (--on, --off). */
+#rail-mark .word span {
+  opacity: 0;
+  transition: opacity 0.035s linear calc(var(--off, 0) * 0.22s); /* (0.22s: the slide's own time) */
+}
+
+body[data-rail='wide'] #rail-mark .word span {
   opacity: 1;
-  transition-delay: 0.12s;
+  transition: opacity 0.07s ease calc(var(--on, 0) * var(--mark-out));
 }
 
+/* The asterisk: heavier than the name and raised to its top, at the end of it. Slim, the same
+   letter stands where a tab's icon would be, as large as one: it is moved there, grown and
+   turned two fifths of the way round (it has five arms, so it stands as it did), about the point where its arms meet (which is not the
+   middle of its box), and so it travels and turns between the two as the rail opens and
+   closes, just ahead of the word. */
 #rail-mark .star {
   display: inline-block;
+  flex: none;
   position: relative;
   top: -0.12em;
   margin-left: 0.04em;
   font-size: 0.62em;
   font-weight: 700;
-  vertical-align: top;
+  transform-origin: 0.27125em 0.366em;
+  transform: translate(6.58px, 5.4px) scale(2.6114) rotate(-144deg);
+  transition: transform var(--slide);
+}
+
+body[data-rail='wide'] #rail-mark .star {
+  transform: none;
+  transition: transform var(--mark-out) cubic-bezier(0.3, 0, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #rail-mark .icon.asterisk,
-  #rail-mark .name {
-    transition: none;
+  #rail-mark .word,
+  #rail-mark .word span,
+  #rail-mark .star {
+    transition: none !important;
   }
 }
 
@@ -4167,7 +4200,7 @@ body[data-chat] #chat {
   right: calc(var(--chat-now) + 10px);
 }
 
-/* What moves by degrees (the rail's width, the chat's, the light from above) is read by a
+/* What moves by degrees (the rail's width, the chat's) is read by a
    few things at the window's frame: the rail, the mist, the chat's column, the place in the
    corner, the shelves' margin. The large bodies read none of it: the page's words, the notes
    in its margin, what the shelves hold, what is in the chat. They are told so here, each
@@ -4182,7 +4215,6 @@ body[data-chat] #chat {
   --chat-now: 0px;
   --chat-wide: 0px;
   --chat-width: 0px;
-  --lit: transparent;
 }
 
 /* Its left edge is taken hold of to make it wider or narrower: a strip a little wider than

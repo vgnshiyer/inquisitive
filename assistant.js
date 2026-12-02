@@ -137,7 +137,7 @@ function host() {
 const random = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 
 /** A page for the browser to show when the sign-in comes back. */
-const page = (title, line) => `<!doctype html><meta charset="utf-8"><title>${NAME}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f1e6;color:#40332a;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}@media (prefers-color-scheme:dark){body{background:#181613;color:#ece6da}}main{max-width:420px;padding:32px;text-align:center}h1{margin:0 0 8px;font:500 28px/1.2 ui-serif,Georgia,serif}p{margin:0;opacity:.7}</style><main><h1>${title}</h1><p>${line}</p></main>`;
+const page = (title, line) => `<!doctype html><meta charset="utf-8"><title>${NAME}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#efede8;color:#40332a;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}@media (prefers-color-scheme:dark){body{background:#1a1a1a;color:#ebebeb}}main{max-width:420px;padding:32px;text-align:center}h1{margin:0 0 8px;font:500 28px/1.2 ui-serif,Georgia,serif}p{margin:0;opacity:.7}</style><main><h1>${title}</h1><p>${line}</p></main>`;
 const clean = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 let pending = null; // the sign-in under way: its listener, what it sent, and what is waiting on it

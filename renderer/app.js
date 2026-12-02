@@ -411,6 +411,37 @@ function drawCrumbs() {
 
 let wide = localStorage.getItem('rail') === 'wide'; // the rail shows names beside its icons
 
+// The mark's word makes room for itself by degrees as the rail opens (style.css), up to its own
+// width, and its letters come one after another as the asterisk gets past each. Both are told
+// here, once its face has loaded and it can be measured: the width, and for each letter the
+// part of the whole time at which the word's end reaches it, opening (--on) and closing (--off).
+document.fonts.ready.then(() => {
+  const word = document.querySelector('#rail-mark .word');
+  const from = word.getBoundingClientRect().left;
+  const ends = [...word.children].map((letter) => letter.getBoundingClientRect().right - from);
+  const whole = ends[ends.length - 1];
+  // (How far through its time the slide is when it is `part` of the way along: its curve,
+  // cubic-bezier(0.3, 0, 0.2, 1), read backwards.)
+  const when = (part) => {
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 24; i++) {
+      const s = (low + high) / 2;
+      if (3 * (1 - s) * s * s + s * s * s < part) low = s;
+      else high = s;
+    }
+    return 3 * (1 - low) * (1 - low) * low * 0.3 + 3 * (1 - low) * low * low * 0.2 + low * low * low;
+  };
+  $('rail-mark').style.setProperty('--mark-word', whole + 'px');
+  [...word.children].forEach((letter, i) => {
+    // (the last letter does not wait for the very end, where the slide has all but stopped)
+    letter.style.setProperty('--on', when(Math.min(ends[i] / whole, 0.94)).toFixed(3));
+    // (closing, each is gone before the asterisk, which grows as it comes, is upon it: so it
+    // starts 3px and a fifth of the time early, or at once where that is before the start)
+    letter.style.setProperty('--off', Math.max(0, when(1 - Math.min(1, (ends[i] + 3) / whole)) - 0.2).toFixed(3));
+  });
+});
+
 function drawRail() {
   document.body.dataset.rail = wide ? 'wide' : 'slim';
   document.body.dataset.view = tab.id;

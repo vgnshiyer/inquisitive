@@ -40,8 +40,10 @@
          Widened, it shows each one's name beside its icon.
          The icons are Solar's (renderer/icons), placed by style.css. -->
     <nav id="rail" aria-label="Library">
-      <!-- The app's mark, over the tabs: slim, its asterisk; wide, its name as its logo has it. -->
-      <div id="rail-mark" aria-hidden="true"><span class="icon asterisk">*</span><span class="name">inquisitive<span class="star">*</span></span></div>
+      <!-- The app's mark, over the tabs: slim, its asterisk; wide, its name as its logo has it.
+           The asterisk is the one letter in both: it goes to the end of the name and comes back,
+           and the name's letters (each its own, so that each can come whole) come after it. -->
+      <div id="rail-mark" aria-hidden="true"><span class="name"><span class="word"><span>i</span><span>n</span><span>q</span><span>u</span><span>i</span><span>s</span><span>i</span><span>t</span><span>i</span><span>v</span><span>e</span></span><span class="star">*</span></span></div>
       <button class="tab" type="button" data-tab="home" aria-label="Home"><span class="icon" aria-hidden="true"></span><span class="tab-name">Home</span></button>
       <button class="tab" type="button" data-tab="library" aria-label="Library"><span class="icon" aria-hidden="true"></span><span class="tab-name">Library</span></button>
       <button class="tab" type="button" data-tab="finished" aria-label="Finished"><span class="icon" aria-hidden="true"></span><span class="tab-name">Finished</span></button>
