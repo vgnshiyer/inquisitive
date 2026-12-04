@@ -1774,18 +1774,8 @@ function openDetails(item) {
   form.append(head, title.label, author.label);
 
   // What is finished says the day it was, and that day can be changed (to any up to today).
-  const day = (time) => {
-    const on = new Date(time);
-    return `${on.getFullYear()}-${String(on.getMonth() + 1).padStart(2, '0')}-${String(on.getDate()).padStart(2, '0')}`;
-  };
-  let ended = null;
-  if (item.progress >= 1) {
-    ended = field('Finished', item.finished == null ? '' : day(item.finished), '');
-    ended.input.type = 'date';
-    ended.input.classList.add('details-day');
-    ended.input.max = day(Date.now());
-    form.append(ended.label);
-  }
+  const ended = item.progress >= 1 ? dayField('Finished', item.finished) : null;
+  if (ended) form.append(ended.node);
 
   // Filling them in, from beside the dialog's title: asked for, it reads; answered, the fields say what it said, and the
   // same line puts back what they said before.
@@ -1842,10 +1832,9 @@ function openDetails(item) {
     if (!title.input.value.trim()) return;
     item.title = title.input.value.replace(/\s+/g, ' ').trim();
     item.author = author.input.value.replace(/\s+/g, ' ').trim();
-    // (A day that was changed: that day, at the hour it had, or at noon where it had none. One cleared, or after today, is left as it was.)
-    const chosen = ended?.input.value;
-    if (chosen && chosen <= ended.input.max && chosen !== (item.finished == null ? '' : day(item.finished))) {
-      const [y, m, d] = chosen.split('-').map(Number);
+    // (A day that was changed: that day, at the hour it had, or at noon where it had none.)
+    if (ended?.value && ended.value !== ended.was) {
+      const [y, m, d] = ended.value.split('-').map(Number);
       const at = item.finished == null ? new Date(y, m - 1, d, 12) : new Date(item.finished);
       at.setFullYear(y, m - 1, d);
       item.finished = at.getTime();
@@ -1859,6 +1848,124 @@ function openDetails(item) {
   });
   title.input.focus();
   title.input.select();
+}
+
+/** A field in a dialog that holds a day: it says the day in words, and pressed, a calendar
+    opens under it (over it, where there is no room under), a month at a time, to choose
+    another from: any day up to today. Arrow keys move among its days, Escape puts it away.
+    Gives the field's node, the day it was given (`was`) and the day it holds now (`value`),
+    each as 2026-11-25, or '' for none. */
+function dayField(name, time) {
+  const today = dayOf(new Date());
+  const was = time == null ? '' : dayOf(new Date(time));
+  let value = was;
+  let shown = null; // the calendar, while it is open: its node, and the month it shows
+  const dateOf = (day) => new Date(...day.split('-').map((n, i) => (i === 1 ? n - 1 : Number(n))));
+  const node = el('div', 'details-name details-when');
+  const label = el('span', '', name);
+  label.id = 'details-when-name';
+  const field = el('button', 'add-field details-field details-day');
+  field.type = 'button';
+  field.setAttribute('aria-haspopup', 'dialog');
+  field.setAttribute('aria-expanded', 'false');
+  field.setAttribute('aria-labelledby', 'details-when-name details-when-day');
+  const words = el('span', 'details-day-name');
+  words.id = 'details-when-day';
+  const say = () => (words.textContent = value ? dateOf(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'No day');
+  say();
+  field.append(words, el('span', 'icon'));
+  node.append(label, field);
+
+  const close = (back) => {
+    if (!shown) return;
+    easeOut(shown.node);
+    shown = null;
+    field.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', away, true);
+    if (back) field.focus();
+  };
+  // A press anywhere else puts the calendar away, and does no more than that where it lands on the veil.
+  const away = (e) => {
+    if (node.contains(e.target)) return;
+    if (e.target.matches?.('.veil')) e.stopPropagation();
+    close();
+  };
+  /** Draws a month: its name, the way to the months beside it, and its days. */
+  const draw = (year, month, focus) => {
+    const first = new Date(year, month, 1);
+    const head = el('div', 'days-head');
+    const turn = (by, says) => {
+      const made = el('button', 'days-turn');
+      made.type = 'button';
+      made.dataset.turn = by;
+      made.setAttribute('aria-label', says);
+      made.append(el('span', 'icon'));
+      made.addEventListener('click', () => draw(year, month + by, by));
+      return made;
+    };
+    const later = turn(1, 'Later month');
+    later.disabled = dayOf(new Date(year, month + 1, 1)) > today; // (nothing is finished after today)
+    head.append(el('span', 'days-month', first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })), turn(-1, 'Earlier month'), later);
+    const grid = el('div', 'days-grid');
+    // (The week starts where it does for the reader: on Sunday where that is not told.)
+    const place = new Intl.Locale(navigator.language);
+    const starts = ((place.getWeekInfo?.() ?? place.weekInfo)?.firstDay ?? 7) % 7;
+    for (let n = 0; n < 7; n++) grid.append(el('span', 'days-week', new Date(2023, 0, 1 + starts + n).toLocaleDateString(undefined, { weekday: 'narrow' }))); // (1 January 2023 was a Sunday)
+    for (let n = (first.getDay() - starts + 7) % 7; n > 0; n--) grid.append(el('span'));
+    for (let d = 1; d <= new Date(year, month + 1, 0).getDate(); d++) {
+      const day = dayOf(new Date(year, month, d));
+      const made = el('button', 'days-day', String(d));
+      made.type = 'button';
+      made.dataset.day = day;
+      made.disabled = day > today;
+      if (day === value) made.classList.add('on'), made.setAttribute('aria-pressed', 'true');
+      if (day === today) made.classList.add('now'), made.setAttribute('aria-current', 'date');
+      made.addEventListener('click', () => {
+        value = day;
+        say();
+        close(true);
+      });
+      grid.append(made);
+    }
+    shown.node.replaceChildren(head, grid);
+    // What the keys are on: the day asked for, or the arrow that was pressed (the other, where that one has gone out of use).
+    if (typeof focus === 'string') shown.node.querySelector(`[data-day="${focus}"]`)?.focus();
+    else if (focus) (shown.node.querySelector(`[data-turn="${focus}"]:not(:disabled)`) ?? shown.node.querySelector('.days-turn')).focus();
+  };
+  const open = () => {
+    const made = el('div', 'days');
+    made.setAttribute('role', 'dialog');
+    made.setAttribute('aria-label', 'Choose a day');
+    shown = { node: made };
+    const at = dateOf(value || today);
+    draw(at.getFullYear(), at.getMonth());
+    node.append(made);
+    // Under the field; over it where the window has no room under.
+    const box = made.getBoundingClientRect();
+    if (box.bottom > innerHeight - 8 && field.getBoundingClientRect().top - box.height - 6 > 8) made.classList.add('up');
+    easeIn(made, made.matches('.up') ? '0 100%' : '0 0');
+    field.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', away, true);
+  };
+  field.addEventListener('click', () => (shown ? close() : open()));
+  node.addEventListener('keydown', (e) => {
+    if (!shown) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation(); // (the calendar goes, not the dialog it is in)
+      return close(true);
+    }
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    // From the field, the keys go to the day that is chosen (or today); from a day, to the one that many days on.
+    const from = e.target.dataset?.day;
+    const to = from ? dateOf(from) : dateOf(shown.node.querySelector('.on')?.dataset.day ?? shown.node.querySelector('.days-day:not(:disabled)')?.dataset.day ?? today);
+    if (from) to.setDate(to.getDate() + by);
+    if (dayOf(to) > today) return;
+    if (shown.node.querySelector(`[data-day="${dayOf(to)}"]`)) shown.node.querySelector(`[data-day="${dayOf(to)}"]`).focus();
+    else draw(to.getFullYear(), to.getMonth(), dayOf(to));
+  });
+  return { node, was, get value() { return value; } };
 }
 
 /** Adds books and PDFs to the library: they are chosen in a dialog, or are the files dropped
