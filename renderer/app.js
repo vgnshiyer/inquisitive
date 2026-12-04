@@ -34,8 +34,12 @@ const collections = [
   { id: 'society', name: 'Society', hue: 6 },
   { id: 'computing', name: 'Computing', hue: 3 },
 ];
-const HUES = ['Green', 'Violet', 'Yellow', 'Blue', 'Tan', 'Pink', 'Orange']; // the colours a collection can take, by number
+// The colours, by number (a collection keeps its colour's number, and the stylesheet knows
+// each by it). 7 is the plain one, of an item in no collection; the rest are a collection's
+// to take, and TINTS is those in the order they are offered.
+const HUES = ['Green', 'Violet', 'Yellow', 'Blue', 'Tan', 'Pink', 'Orange', 'Plain', 'Red', 'Teal', 'Indigo', 'Plum', 'Slate'];
 const PLAIN = 7; // the colour of an item in no collection
+const TINTS = HUES.map((_, hue) => hue).filter((hue) => hue !== PLAIN);
 
 // On Library and Collections: the kinds that can be shown (as a button says it, and as a
 // sentence does), and the orders the items can be put in, in the groups the sort menu shows.
@@ -166,34 +170,29 @@ function week() {
   });
 }
 
-/** Beside Home's heading: a bar for each of this week's days. Nothing, in a week with no
-    reading in it yet. */
-function weekly() {
+/** On Home: how long you have read this week, and under it a bar for each of its days, each
+    over its day's letter. Today's is in the ink; a day with nothing read is a mark on the
+    line, and a day still to come a fainter one. Beside the tile's name, how long today. */
+function weekTile() {
   const days = week();
   const all = days.reduce((sum, day) => sum + day.seconds, 0);
-  if (!all) return null;
-  const most = Math.max(...days.map((day) => day.seconds));
-  const made = el('div', 'week');
+  const most = Math.max(1, ...days.map((day) => day.seconds));
+  const today = dayOf(new Date());
+  const made = el('section', 'tile week');
+  const head = el('div', 'tile-head');
+  head.append(el('span', 'tile-label', 'This week'));
+  if (spent[today]) head.append(el('span', 'tile-label', span(spent[today]) + ' today'));
   const bars = el('div', 'week-bars');
   for (const day of days) {
-    const column = el('span', day.ahead ? 'ahead' : day.seconds ? '' : 'none');
+    const column = el('span', dayOf(day.date) === today ? 'today' : day.ahead ? 'ahead' : day.seconds ? '' : 'none');
     const bar = el('i');
-    if (day.seconds) bar.style.height = Math.max(3, Math.round((day.seconds / most) * 28)) + 'px';
-    column.append(bar);
+    if (day.seconds) bar.style.setProperty('--share', Math.max(0.08, day.seconds / most).toFixed(3));
+    column.append(bar, el('b', '', day.date.toLocaleDateString(undefined, { weekday: 'narrow' })));
     if (!day.ahead) column.dataset.tip = `${day.date.toLocaleDateString(undefined, { weekday: 'long' })}: ${day.seconds ? span(day.seconds) : 'nothing read'}`;
     bars.append(column);
   }
-  made.append(bars);
+  made.append(head, el('span', 'week-sum', all ? span(all) : '0 min'), bars);
   return made;
-}
-
-/** Under Home's greeting: how long you have read today, and this week, in words. Nothing,
-    in a week with no reading in it yet. */
-function readSoFar() {
-  const all = week().reduce((sum, day) => sum + day.seconds, 0);
-  if (!all) return '';
-  const today = spent[dayOf(new Date())] ?? 0;
-  return `${today ? span(today) : '0 min'} today · ${span(all)} this week`;
 }
 
 /** What Home says in place of its name: the time of day. */
@@ -213,6 +212,9 @@ let shelfOnly = null; // on the Collections page: the one collection shown by it
 let open = null; // the item being read, if any
 // Which kinds Library and Collections each show, and in what order. Each keeps its own.
 const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: 'all', sort: 'opened' } };
+// How those two pages lay their items out: as a list, or as a grid of cards. (Kept.)
+const LAYS = [['list', 'List'], ['grid', 'Grid']];
+let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
 let palette = null; // the collection whose colours are laid out to choose from, if any
@@ -488,12 +490,17 @@ function choose(id, shelf = null) {
 // to be felt more than seen. A page arrives when you turn to it from another, when you come
 // back to the library from reading, and when the app opens; not when it is drawn again
 // where it stands (a book added, a filter chosen), which would be a flicker.
-const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.shelf-tools, .band-head, .era-when, .era-year, .card, .recall, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .begin > *)';
+const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .era-when, .era-year, .card:not(.tile .card), .tile, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .begin > *)';
 
 function arrive() {
+  rise(ARRIVING);
+}
+
+/** The parts of the page that `which` picks out rise into place, a line at a time. */
+function rise(which) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // Only what is in sight, taken from the top of the window down.
-  const parts = [...document.querySelectorAll(ARRIVING)]
+  const parts = [...document.querySelectorAll(which)]
     .map((part) => ({ part, box: part.getBoundingClientRect() }))
     .filter(({ box }) => box.height && box.bottom > 0 && box.top < innerHeight)
     .sort((a, b) => a.box.top - b.box.top);
@@ -621,29 +628,89 @@ function finishedByMonth(list) {
   return [made];
 }
 
-/** A card: what kind of thing it is and how long, its title, who wrote it, and a line showing
-    how far you are. Pointed at, the place gives way to an arrow: it opens. A dated card
-    says when it was finished, in place of the line. */
-function card(item, dated) {
-  const made = el('button', 'card');
+/** When an item was last opened, in words: "Today", "Yesterday", the day of the week within
+    the last week, and before that the date ("28 Nov", with its year if that is not this one).
+    Nothing, for what has never been opened. */
+function openedOf(item) {
+  if (item.opened == null) return '';
+  const days = daysSince(item.opened);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  const on = new Date(item.opened);
+  if (days < 7) return on.toLocaleDateString(undefined, { weekday: 'short' });
+  return on.toLocaleDateString(undefined, on.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** A card: one line of a list. Its title and who wrote it; what kind of thing it is and how
+    long; its collection, after a dot of its colour; when it was last opened; and a ring
+    showing how far you are. Where there is less room (a tile on Home, a narrow window) the
+    later parts drop away, the kind first (style.css). As a `slab` it is a card in a grid
+    instead: its kind's icon and how long it is, its title large, who wrote it, and the ring
+    at its foot. A dated card (always a slab) says at its foot the day it was finished. */
+function card(item, dated, slab) {
+  const made = el('button', slab ? 'card slab' : 'card');
   made.type = 'button';
   made.dataset.hue = hueOf(item);
+  const name = el('span', 'card-name');
+  name.append(el('span', 'card-title', item.title), el('span', 'card-author', item.author));
   const head = el('span', 'card-head');
-  head.append(el('span', '', KINDS[item.kind]));
+  // The kind, as a word and as an icon: a line of a list says the word, a card in a grid
+  // shows the icon (style.css).
+  const kind = el('span', 'card-kind');
+  kind.dataset.kind = item.kind;
+  kind.append(el('span', 'icon'), el('span', 'card-kind-name', KINDS[item.kind]));
+  head.append(kind);
   if (lengthOf(item)) head.append(el('span', '', lengthOf(item))); // a real book has no count of pages
-  const end = el('span', 'card-end');
+  const shelf = el('span', 'card-shelf');
+  const among = collections.find((c) => c.id === item.collection);
+  if (among) shelf.append(el('span', 'card-dot'), el('span', 'card-shelf-name', among.name));
   const foot = el('span', 'card-foot');
-  if (dated) {
-    // On the Finished page every line would be full and every place "Finished": say which day.
-    end.append(el('span', 'card-go'));
-    foot.append(el('span', 'card-when', finishedOf(item)), end);
-  } else {
-    const meter = el('span', 'meter');
-    meter.style.setProperty('--done', Math.round(item.progress * 100) + '%');
-    end.append(el('span', 'card-place', placeOf(item)), el('span', 'card-go'));
-    foot.append(meter, end);
+  const on = el('span', 'card-when', dated ? finishedOf(item) : openedOf(item));
+  // (A line has its day in a column of its own; Finished's cards say theirs at the foot.)
+  // What is new or finished says so in a word, in place of the ring. (On the Finished page
+  // every card would say the same: there it is the day, and a ring drawn whole.)
+  const state = !item.progress ? 'New' : item.progress >= 1 ? 'Finished' : '';
+  if (dated) foot.append(on, ring(item));
+  else foot.append(state ? el('span', 'card-state', state) : ring(item));
+  made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
+  wire(made, item);
+  return made;
+}
+
+/** How far through an item you are, as a ring: as much of it drawn as has been read, from
+    the top round; none of it for what is new, and all of it for what is finished. */
+function ring(item) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const R = 7.5; // (in a square of 20, with a line of 2.5: style.css)
+  const circle = (name) => {
+    const made = document.createElementNS(NS, 'circle');
+    made.setAttribute('class', name);
+    made.setAttribute('cx', '10');
+    made.setAttribute('cy', '10');
+    made.setAttribute('r', String(R));
+    return made;
+  };
+  const made = document.createElementNS(NS, 'svg');
+  made.setAttribute('class', 'card-ring');
+  made.setAttribute('viewBox', '0 0 20 20');
+  made.setAttribute('role', 'img');
+  made.setAttribute('aria-label', placeOf(item));
+  made.append(circle('ring-track'));
+  const done = Math.min(1, item.progress || 0);
+  if (done > 0) {
+    // The line's round ends reach half its width past the arc at either end: the arc is
+    // drawn that much shorter, so that what shows is as long as what has been read.
+    const round = 2 * Math.PI * R;
+    const arc = circle('ring-done');
+    arc.setAttribute('stroke-dasharray', done >= 1 ? 'none' : `${Math.max(0.01, done * round - 2.5)} ${round}`);
+    made.append(arc);
   }
-  made.append(head, el('span', 'card-title', item.title), el('span', 'card-author', item.author), foot);
+  return made;
+}
+
+/** What a card does: a click opens its item, a right click offers what can be done with it,
+    and on the Collections page it can be dragged to another shelf. */
+function wire(made, item) {
   made.item = item; // so a card on the page can be asked what it is a card for
   made.addEventListener('click', () => read(item));
   made.addEventListener('pointerdown', (down) => {
@@ -668,7 +735,6 @@ function card(item, dated) {
     e.preventDefault();
     openMenu(cardMenu(item), { x: e.clientX, y: e.clientY });
   });
-  return made;
 }
 
 /** What a right click on a card offers: open it, change its title and author, mark it read or unread, move it to another
@@ -693,47 +759,35 @@ function cardMenu(item) {
   ];
 }
 
-function grid(list, dated) {
-  const made = el('div', 'cards');
-  made.append(...list.map((item) => card(item, dated)));
+/** Items, as cards: one under another as the lines of a list, or (`deck`) side by side as a
+    grid of them. What is dated (the Finished page's) is always a grid. */
+function grid(list, dated, deck) {
+  const made = el('div', dated ? 'cards deck dated' : deck ? 'cards deck' : 'cards');
+  made.append(...list.map((item) => card(item, dated, dated || deck)));
   return made;
 }
 
-/** A named stretch of a page: its name (and a count, if given), a rule, then what it holds. */
-function band(name, body, count) {
-  const made = el('section', 'band');
-  const head = el('div', 'band-head');
-  head.append(el('span', '', name));
-  if (count != null) head.append(el('span', 'count', String(count)));
-  made.append(head, body);
+/** Over the Library's list: what each part of a line is. (Its parts are named as a card's
+    are, so that each drops away with the part it stands over.) */
+function listHead() {
+  const made = el('div', 'cards-head');
+  made.setAttribute('aria-hidden', 'true');
+  made.append(el('span', 'card-name', 'Title'), el('span', 'card-head', 'Kind'), el('span', 'card-shelf', 'Collection'), el('span', 'card-when', 'Last read'), el('span', 'card-foot', 'Progress'));
   return made;
 }
 
-/** What to carry on with: the started item you had open last, then the next few, in a row
-    of cards. One left unopened for a month drops out, though the count is of all you have
-    started. After it, what is close to finishing: whatever else you are most of the way
-    through, the furthest first, however long ago it was opened. (The one you had open last
-    leads Continue however far through it is.) Gives the sections, and the items shown in them. */
+/** What to carry on with: the started item you had open last (one left unopened for a month
+    is not it), the next few after it, and what is close to finishing: whatever else you are
+    most of the way through, the furthest first, however long ago it was opened. (The one you
+    had open last leads however far through it is.) */
 function going() {
   const started = items.filter((item) => item.progress > 0 && item.progress < 1).sort((a, b) => when(b.opened) - when(a.opened));
   const [lead] = started.filter((item) => daysSince(when(item.opened)) <= STALE);
-  const near = started.filter((item) => item !== lead && item.progress >= NEAR).sort((a, b) => b.progress - a.progress);
-  const rest = started.filter((item) => item !== lead && !near.includes(item));
-  const bands = [];
-  const under = [];
-  if (lead) {
-    const more = rest.filter((item) => daysSince(when(item.opened)) <= STALE).slice(0, MORE);
-    bands.push(band('Continue', grid([lead, ...more]), rest.length + 1));
-    under.push(lead, ...more);
-  }
-  if (near.length) {
-    bands.push(band('Close to finishing', grid(near.slice(0, CLOSE)), near.length));
-    under.push(...near.slice(0, CLOSE));
-  }
-  return { bands, under, led: Boolean(lead) };
+  const near = started.filter((item) => item !== lead && item.progress >= NEAR).sort((a, b) => b.progress - a.progress).slice(0, CLOSE);
+  const more = lead ? started.filter((item) => item !== lead && !near.includes(item) && daysSince(when(item.opened)) <= STALE).slice(0, MORE) : [];
+  return { lead, more, near };
 }
 
-/** Home: what to carry on with, what is close to finishing, then the latest additions. */
 /** What a page shows while there is nothing for it to show: a quotation, set large under an
     opening mark, and a line under it. Home and Library, while the library has nothing in
     it, say how to begin, and have the button that adds something; with `line` given (the
@@ -751,14 +805,58 @@ function begin(line) {
   return made;
 }
 
+/** Home's largest tile: what you had open last. Its title, large; who wrote it and what it
+    is; and at its foot the word that opens it and, across from it, the ring showing how far
+    you are. The whole of it opens the item, as a card does (it is one). */
+function leadTile(item) {
+  const made = el('button', 'card tile lead');
+  made.type = 'button';
+  made.dataset.hue = hueOf(item);
+  const foot = el('span', 'lead-foot');
+  foot.append(el('span', 'lead-go', 'Resume'), ring(item));
+  made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), foot);
+  wire(made, item);
+  return made;
+}
+
+/** A tile that lists a few items under a name. */
+function listTile(name, list, size = '') {
+  const made = el('section', ('tile list ' + size).trim());
+  made.append(el('span', 'tile-label', name), grid(list));
+  return made;
+}
+
+/** Home: a page of tiles. What you had open last, largest; beside it the week's reading and
+    what is close to finishing (or, with nothing close, what else you are reading); under
+    those one of your highlights; and then whatever else there is of what you are reading and
+    what was added lately. A tile with nothing to show is left out, and the others take up
+    its room. */
 function home() {
-  if (!items.length) return [begin()];
-  const { bands, under, led } = going();
-  const recall = recallBand(); // one of your highlights, after what you are carrying on with
-  if (recall) bands.splice(led ? 1 : 0, 0, recall);
-  // What is already under Continue or Close to finishing is not shown a second time.
+  if (!items.length) {
+    const made = el('div', 'home-empty');
+    made.append(begin());
+    return [made];
+  }
+  const { lead, more, near } = going();
+  // What is already on the page is not shown a second time.
+  const under = [lead, ...more, ...near];
   const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added).slice(0, RECENT);
-  return [...bands, ...(recent.length ? [band('Recently added', grid(recent))] : [])];
+  const lists = [['Close to finishing', near], ['Also reading', more], ['Recently added', recent]].filter(([, list]) => list.length);
+  const recall = recallTile();
+  const made = el('div', 'tiles');
+  if (lead) made.append(leadTile(lead));
+  const days = weekTile();
+  made.append(days);
+  // Beside the largest tile: the week and one list, and under them the highlight (or a second list).
+  const first = lists.shift();
+  if (first) made.append(listTile(first[0], first[1].slice(0, 3)));
+  else days.classList.add('wide');
+  const second = recall ?? (lists.length ? listTile(...lists.shift(), 'wide') : null);
+  if (second) made.append(second);
+  else if (lead) for (const tile of made.querySelectorAll('.tile:not(.lead)')) tile.classList.add('tall');
+  // The rest: side by side, or one across the page.
+  made.append(...lists.map(([name, list]) => listTile(name, list, lists.length === 1 ? 'full' : 'wide')));
+  return [made];
 }
 
 // ---------- one of your highlights, on Home ----------
@@ -801,11 +899,12 @@ function recalled() {
   return lines[Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / DAY) % lines.length];
 }
 
-function recallBand() {
+function recallTile() {
   const line = recalled();
   if (!line) return null;
-  const made = el('button', 'recall');
+  const made = el('button', 'tile recall wide');
   made.type = 'button';
+  made.append(el('span', 'tile-label', 'From your highlights'));
   const quote = el('span', 'recall-quote');
   const words = el('span', 'lights-words', line.text);
   words.dataset.hue = line.light.hue;
@@ -816,7 +915,7 @@ function recallBand() {
   from.append(el('span', '', [line.item.title, line.item.author].filter(Boolean).join(' · ')), el('span', 'recall-go'));
   made.append(from);
   made.addEventListener('click', () => readAt(line.item, line.light));
-  return band('From your highlights', made);
+  return made;
 }
 
 /** Opens an item at one of its highlights: once the book is open and its highlights are read. */
@@ -838,6 +937,9 @@ const none = (look, where) => el('p', 'band-none', `No ${FILTERS.find(([id]) => 
 /** The row above a page's items: which kinds to show, and what order to put them in. */
 function shelfTools(look) {
   const made = el('div', 'shelf-tools');
+  const kinds = el('div', 'seg kinds');
+  kinds.setAttribute('role', 'group');
+  kinds.setAttribute('aria-label', 'Show');
   for (const [id, name] of FILTERS) {
     const pill = el('button', 'pill', name);
     pill.type = 'button';
@@ -846,8 +948,9 @@ function shelfTools(look) {
       look.kind = id;
       gliding(drawShelf);
     });
-    made.append(pill);
+    kinds.append(pill);
   }
+  made.append(kinds);
   const button = el('button', 'sort');
   button.type = 'button';
   button.setAttribute('aria-haspopup', 'menu');
@@ -860,6 +963,39 @@ function shelfTools(look) {
     openMenu(SORTS.flatMap(([label, orders], i) => [...(i ? [null] : []), label, ...orders.map(([id, name]) => ({ name, on: id === look.sort, run: pick(id) }))]), button);
   });
   made.append(button);
+  // How the items are laid out, a list or a grid: an icon each, named by its tip. Library
+  // and Collections share the choice, and it is kept.
+  const lays = el('div', 'seg lays');
+  lays.setAttribute('role', 'group');
+  lays.setAttribute('aria-label', 'Lay out as');
+  for (const [id, name] of LAYS) {
+    const pill = el('button', 'pill');
+    pill.type = 'button';
+    pill.dataset.lay = id;
+    pill.dataset.tip = name;
+    pill.setAttribute('aria-label', name);
+    pill.setAttribute('aria-pressed', String(id === lay));
+    pill.append(el('span', 'icon'));
+    pill.addEventListener('click', () => {
+      if (lay === id) return;
+      lay = id;
+      localStorage.setItem('lay', id);
+      drawShelf();
+      rise('#shelf-body :is(.cards-head, .card)'); // (the items come in afresh; the rest stands)
+    });
+    lays.append(pill);
+  }
+  made.append(lays);
+  // The page is drawn again at each choice, but these stay where they are and are only
+  // brought into line with it: so the strip's dark piece slides to the kind chosen, as
+  // Settings' do.
+  made.look = look;
+  made.sync = () => {
+    [...lays.children].forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.lay === lay)));
+    [...kinds.children].forEach((pill, i) => pill.setAttribute('aria-pressed', String(FILTERS[i][0] === look.kind)));
+    button.setAttribute('aria-label', 'Sort: ' + sortOf(look.sort)[1]);
+    button.lastChild.textContent = sortOf(look.sort)[1];
+  };
   return made;
 }
 
@@ -868,7 +1004,8 @@ function swatches(collection) {
   const made = el('div', 'palette');
   made.setAttribute('role', 'group');
   made.setAttribute('aria-label', 'Colour');
-  HUES.forEach((name, hue) => {
+  TINTS.forEach((hue) => {
+    const name = HUES[hue];
     const swatch = el('button', 'swatch');
     swatch.type = 'button';
     swatch.dataset.hue = hue;
@@ -1094,7 +1231,7 @@ function dragCard(item, held, down, now) {
     const from = held.closest('.band');
     if (!over || over === from) return;
     let cards = over.querySelector('.cards');
-    if (!cards) over.append((cards = el('div', 'cards')));
+    if (!cards) over.append((cards = el('div', lay === 'grid' ? 'cards deck' : 'cards')));
     cards.insertBefore(held, [...cards.children].find((other) => order(item, other.item) < 0) ?? null);
     // A shelf says it is empty only while it is.
     for (const shelf of [over, from]) {
@@ -1176,7 +1313,7 @@ function shelf(collection, list) {
   }
   made.append(head);
   if (collection && palette === collection.id) made.append(swatches(collection));
-  if (list.length) made.append(grid(list));
+  if (list.length) made.append(grid(list, false, lay === 'grid'));
   else if (collection && !items.some((item) => item.collection === collection.id)) made.append(el('p', 'band-none', 'Nothing in this collection yet'));
   else made.append(none(looks.collections, 'here'));
   return made;
@@ -1204,12 +1341,12 @@ function openNewCollection() {
   named.append(name);
 
   const used = new Set(collections.map((c) => c.hue));
-  const free = HUES.findIndex((_, hue) => !used.has(hue));
-  let chosen = free < 0 ? collections.length % HUES.length : free;
+  let chosen = TINTS.find((hue) => !used.has(hue)) ?? TINTS[collections.length % TINTS.length];
   const colours = el('div', 'shelf-new-colours');
   colours.setAttribute('role', 'group');
   colours.setAttribute('aria-label', 'Colour');
-  const swatches = HUES.map((title, hue) => {
+  const swatches = TINTS.map((hue) => {
+    const title = HUES[hue];
     const swatch = el('button', 'swatch');
     swatch.type = 'button';
     swatch.dataset.hue = hue;
@@ -1221,7 +1358,7 @@ function openNewCollection() {
     });
     return swatch;
   });
-  const mark = () => swatches.forEach((swatch, hue) => swatch.setAttribute('aria-pressed', String(hue === chosen)));
+  const mark = () => swatches.forEach((swatch) => swatch.setAttribute('aria-pressed', String(swatch.dataset.hue === String(chosen))));
   mark();
   colours.append(...swatches);
   const coloured = el('div', 'details-name', 'Colour');
@@ -1255,12 +1392,11 @@ function shelves() {
   const list = shown(items, looks.collections);
   // One collection by itself, if its name was chosen on the rail: its shelf, and nothing else.
   const alone = collections.find((c) => c.id === shelfOnly);
-  if (alone) return [...(items.length ? [shelfTools(looks.collections)] : []), shelf(alone, list.filter((item) => item.collection === alone.id))];
+  if (alone) return [shelf(alone, list.filter((item) => item.collection === alone.id))];
   const loose = list.filter((item) => !collections.some((c) => c.id === item.collection));
   // A collection is made on the rail, under the others. With none yet, the page says what
   // one is.
   return [
-    ...(items.length ? [shelfTools(looks.collections)] : []), // nothing to filter or sort in an empty library
     ...collections.map((c) => shelf(c, list.filter((item) => item.collection === c.id))),
     ...(loose.length ? [shelf(null, loose)] : []),
     ...(collections.length ? [] : [el('p', 'band-none first', 'A collection gathers related items under one name and colour.')]),
@@ -1360,9 +1496,9 @@ function filingOf(text, loose) {
       into.list.push(...list);
       continue;
     }
-    const hue = HUES.findIndex((_, at) => !used.has(at));
-    used.add(hue);
-    groups.push({ name, hue: hue < 0 ? (collections.length + groups.length) % HUES.length : hue, list });
+    const hue = TINTS.find((at) => !used.has(at));
+    if (hue != null) used.add(hue);
+    groups.push({ name, hue: hue ?? TINTS[(collections.length + groups.length) % TINTS.length], list });
   }
   return { groups, left: loose.filter((item) => !taken.has(item)) };
 }
@@ -1976,14 +2112,24 @@ async function addArticle(address) {
 function drawShelf() {
   save();
   drawRail(); // (the collections may have changed: the rail lists them, and marks the one shown by itself)
-  // Home greets you in place of its name, with the week's reading beside the greeting.
+  // Home greets you in place of its name, with the day beside the greeting. Beside
+  // Library's and Collections' names are the kinds to show and the order to put them in
+  // (with nothing in the library there is nothing to filter or sort).
   $('heading').textContent = tab.home ? greeting() : tab.name;
   if (!tab.shelves) filed = null; // (a sorting can be put back only while its page is the one shown)
-  const beside = tab.home && items.length ? weekly() : tab.shelves && filed ? filedNote() : null;
-  $('heading-side').replaceChildren(...(beside ? [beside] : []));
-  // Under Home's greeting, a line of how long you have read; under Finished, of how much has
-  // been (made when it is first wanted).
-  const line = tab.home && items.length ? readSoFar() : tab.dated ? finishedSoFar() : '';
+  const beside = [];
+  if (tab.home && items.length) beside.push(el('span', 'today', new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })));
+  if (tab.shelves && filed) beside.push(filedNote());
+  const look = (tab.tools || tab.shelves) && items.length ? looks[tab.id] : null;
+  const side = $('heading-side');
+  const kept = side.querySelector(':scope > .shelf-tools');
+  if (look && kept?.look === look) {
+    kept.sync();
+    for (const child of [...side.children]) if (child !== kept) child.remove();
+    kept.before(...beside);
+  } else side.replaceChildren(...beside, ...(look ? [shelfTools(look)] : []));
+  // Under Finished's name, a line of how much has been (made when it is first wanted).
+  const line = tab.dated ? finishedSoFar() : '';
   let under = $('heading-under');
   if (line && !under) {
     under = el('p');
@@ -2003,7 +2149,7 @@ function drawShelf() {
   // Library: everything, of the kinds chosen, in the order chosen.
   if (!items.length) return $('shelf-body').replaceChildren(begin());
   const list = shown(items.filter(tab.test), looks.library);
-  $('shelf-body').replaceChildren(shelfTools(looks.library), list.length ? grid(list) : none(looks.library, 'in your library'));
+  $('shelf-body').replaceChildren(...(!list.length ? [none(looks.library, 'in your library')] : lay === 'grid' ? [grid(list, false, true)] : [listHead(), grid(list)]));
 }
 
 function showLibrary() {
@@ -5380,10 +5526,21 @@ function settings() {
     return made;
   };
 
-  const look = strip(LOOKS, () => about?.appearance ?? 'system', (id) => {
-    if (about) about.appearance = id;
-    window.api.settings.appearance(id);
-  });
+  const look = strip(
+    LOOKS,
+    () => about?.appearance ?? 'system',
+    (id) => {
+      if (about) about.appearance = id;
+      window.api.settings.appearance(id);
+    },
+    // An icon each (the Mac's own, light, dark), with its name as its tip.
+    (button, [id, name]) => {
+      button.dataset.look = id;
+      button.dataset.tip = name;
+      button.setAttribute('aria-label', name);
+      button.replaceChildren(el('span', 'icon'));
+    },
+  );
   const reveal = el('button', 'set-button', 'Show in Finder');
   reveal.type = 'button';
   reveal.addEventListener('click', () => window.api.settings.reveal());

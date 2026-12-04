@@ -69,7 +69,7 @@
 9 once	{"ok":true,"text":"Hello, world. You said: Titles","model":"GPT-6.1 Sol"}
 9 once went out	["\"Sort these.\"",1]
 9 once called off	"{\"ok\":false,\"cancelled\":true}"
-9 edges	"[[96,577,67,0],[649,1129,67,0],[96,577,67,0],[649,1129,67,0],[96,577,52,0],[96,577,52,0],[649,1129,52,0]]"
+9 edges	"[[108,582,63,0],[654,1127,63,0],[108,582,63,0],[654,1127,63,0],[108,582,48,0],[108,582,48,0],[654,1127,48,0]]"
 10 chatgpt gone	{"provider":"claude","id":"opus","name":"Claude Opus"}
 10 claude menu	["Reconnect","Disconnect"]
 10 rows	[["ChatGPT","Sign in to ask about what you read.",["Connect"]],["Claude","Claude subscription",["(Ready)","Connect"]],["Anthropic","Claude Opus 5.5, with your API key.",["[on]","…"]],["Another model",null,["Add"]],["Default model",null,["Claude Opus 5.5"]],["Reasoning","",["Default","Low","Medium","High"]]]

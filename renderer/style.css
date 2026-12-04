@@ -16,6 +16,14 @@
   /* Colours: cream paper and a brown ink. Everything else is mixed from these. */
   --paper: #efede8;
   --ink: #40332a;
+  /* The library's window is not one paper but two: a ground, and on it the panels (the
+     sidebar, a page, Home's tiles), each a step lighter. It has an ink of its own too, a
+     graphite, and a quieter one for its quieter text. What is read is on the paper, in the
+     paper's ink. */
+  --ground: #e6e6e4;
+  --panel: #fafaf9;
+  --library-ink: #1f1f21;
+  --library-soft: #66676b;
   /* How much ink goes into each of those. The amounts differ from paper to paper (below), so
      that each reads as strongly on every one: the same step for what is pointed at, the same
      for what is chosen, and quiet text that is as easy to read on a light paper as a dark. */
@@ -39,7 +47,6 @@
   --wash: 48%; /* how much of its colour a highlight lays over the page */
   --shade: 0%; /* and how much that colour is darkened first: on a paper of middling darkness (Dusk), where a pale wash would leave the ink hard to read */
   --select: rgba(31, 111, 229, 0.36); /* behind selected text: the one colour that is not paper, ink or a collection's */
-  --tint: 16%; /* how much of its colour a card takes */
   --raised: color-mix(in srgb, #fff 55%, var(--paper)); /* a menu's surface, a step above the paper */
   --shadow: 0 10px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06); /* and what it casts */
   --shadow-small: 0 4px 14px rgba(0, 0, 0, 0.1); /* what a tip casts */
@@ -54,17 +61,15 @@
 
   /* Sizes and shapes: the values worth tuning, in one place. */
   --text-size: 14px; /* everyday text; small labels are a step below it */
-  --h1-size: 42px; /* a page's heading */
-  --title-size: 22px; /* a card's title */
-  --title-weight: 500; /* headings and card titles */
+  --h1-size: 30px; /* a page's heading */
+  --title-size: 22px; /* a title in a dialog */
+  --title-weight: 500; /* headings and titles */
   --card-radius: 14px;
-  --card-width: 232px; /* a card is one size on every page, in any window: 9 to 10, near enough */
-  --card-height: 258px;
-  --card-gap: 20px; /* (five cards and their gaps are the page's full width) */
-  --card-pad: 16px;
-  --card-line: 14%; /* how strong a card's outline is */
-  --rule-width: 1.5px; /* how thick the sidebar's outline, a band's rule and the filters' outlines are */
-  --card-lift: 3px; /* how far a card rises when pointed at */
+  --panel-radius: 16px; /* a panel's corners */
+  --gap: 10px; /* between one panel and the next, and between a panel and the window's edge */
+  --row: 46px; /* how tall a line of a list is */
+  --card-wash: 12%; /* how much of its collection's colour a card in a grid takes */
+  --rule-width: 1px; /* how thick a band's rule is */
   --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other face */
   --read-font: var(--font); /* the face of what is being read: --font or --font-serif */
   --read-size: 17px; /* and its size */
@@ -84,6 +89,11 @@
   :root {
     --paper: #1a1a1a;
     --ink: #ebebeb;
+    --ground: #121212;
+    --panel: #1e1e1e;
+    --library-ink: #ebebeb;
+    --library-soft: #b3b3b3;
+    --card-wash: 9%;
     --soft-mix: 66%;
     --muted-mix: 44%;
     --line-mix: 14%;
@@ -98,7 +108,6 @@
     --chat-mix: 5%;
     --wash: 42%;
     --select: rgba(74, 144, 240, 0.42);
-    --tint: 12%;
     --raised: color-mix(in srgb, var(--ink) 7%, var(--paper));
     --shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
     --shadow-small: 0 4px 16px rgba(0, 0, 0, 0.45);
@@ -122,7 +131,7 @@
 /* The things that change colour quickly when pointed at would chase a paper and ink that are
    themselves changing, and trail behind them. While a theme gives way to another (app.js
    marks the root for as long as it takes) they keep step instead. */
-:root.theming :is(.tool, .tab, .card, .begin-add, .pill, .sort, .dot, .seg button, .band-dot, .swatch, .band-bin) {
+:root.theming :is(.tool, .tab, .card, .tile, .begin-add, .pill, .sort, .dot, .seg button, .band-dot, .swatch, .band-bin) {
   transition: none !important;
 }
 
@@ -130,7 +139,6 @@
 [data-theme='white'],
 [data-theme='light'],
 [data-theme='sepia'] {
-  --tint: 16%;
   --select: rgba(31, 111, 229, 0.36);
   --raised: color-mix(in srgb, #fff 55%, var(--paper));
   --shadow: 0 10px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -143,7 +151,6 @@
 [data-theme='dusk'],
 [data-theme='dark'],
 [data-theme='black'] {
-  --tint: 12%;
   --select: rgba(74, 144, 240, 0.42);
   --raised: color-mix(in srgb, var(--ink) 7%, var(--paper));
   --shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -174,7 +181,7 @@
   --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent); /* the one outline colour */
   --hover: var(--hover-fill, color-mix(in srgb, var(--ink) var(--hover-mix), transparent));
   --press: var(--press-fill, color-mix(in srgb, var(--ink) var(--press-mix), transparent));
-  --rule: var(--hover); /* the sidebar's outline, a band's rule and the filters' outlines: the colour of what is pointed at */
+  --rule: var(--hover); /* a rule across the page: the colour of what is pointed at */
 }
 
 /* The chat's paper: the page's, a step brighter (on White, which has no brighter, the page's
@@ -217,6 +224,21 @@ body {
   user-select: none;
 }
 
+/* The library: the ground, with its panels on it, in its own ink (and the colours mixed
+   from an ink are mixed again from this one). What is pointed at and what is chosen are the
+   ink thinned there, and so is a rule, so that nothing on a panel is a colour of its own but
+   a collection's. (Menus and dialogs opened from the library take these too.) */
+body[data-screen='library'] {
+  background: var(--ground);
+  --ink: var(--library-ink);
+  --soft: var(--library-soft);
+  --muted: color-mix(in srgb, var(--ink) var(--muted-mix), var(--panel));
+  --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent);
+  --hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  --press: color-mix(in srgb, var(--ink) 11%, transparent);
+  --rule: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
 button {
   font: inherit;
   letter-spacing: inherit;
@@ -250,7 +272,7 @@ button:not(:disabled) {
   position: fixed;
   top: 0;
   right: 0;
-  left: var(--rail-width);
+  left: calc(var(--rail-width) + var(--rail-gap));
   z-index: 1;
   height: 58px;
   background: color-mix(in srgb, var(--paper) 82%, transparent); /* (the paper, the rest being what shows through from beneath) */
@@ -259,6 +281,15 @@ button:not(:disabled) {
   -webkit-mask-image: linear-gradient(to bottom, #000 36px, transparent);
   mask-image: linear-gradient(to bottom, #000 36px, transparent);
   pointer-events: none;
+}
+
+/* In the library it is the ground that it washes with, and it ends where the panels begin
+   (44px): a panel at rest stands clear of it, and one that has been scrolled goes under it. */
+body[data-screen='library'] #mist {
+  height: 44px;
+  background: color-mix(in srgb, var(--ground) 82%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 32px, transparent);
+  mask-image: linear-gradient(to bottom, #000 32px, transparent);
 }
 
 /* The path, while reading: the tab you came from, which takes you back, then the title. */
@@ -282,7 +313,7 @@ button:not(:disabled) {
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: transparent;
   color: var(--soft);
   transition: background-color 0.12s ease, color 0.12s ease;
@@ -380,7 +411,6 @@ body[data-view='settings'] #library-tools {
 /* One icon for each way of looking at the library; settings at the foot. */
 
 #rail {
-  position: relative; /* (for its outline) */
   grid-row: 2; /* under the bar, beside the page (which has the window's whole height) */
   grid-column: 1;
   display: flex;
@@ -388,29 +418,20 @@ body[data-view='settings'] #library-tools {
   gap: 4px;
   width: var(--rail-width);
   min-height: 0;
-  margin-bottom: 8px; /* its outline closes a little over the foot of the window */
+  margin: 0 0 var(--gap) var(--rail-gap); /* a panel on the ground, clear of the window's edge */
   padding: 6px 10px 10px; /* as much under its last tab as beside it */
   overflow: hidden;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  --paper: var(--panel); /* (what is drawn in the paper's colour on it is in its own) */
   transition: padding var(--slide), opacity var(--slide), visibility 0s;
-}
-
-/* The rail's outline: it starts at the window's left edge, runs over the rail, down its
-   right side and back under it, and is curved at both right corners as a card's are. It is
-   drawn over the rail and takes no room, so the tabs keep their size and place. */
-#rail::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: var(--rule-width) solid var(--rule);
-  border-left: 0;
-  border-radius: 0 var(--card-radius) var(--card-radius) 0;
-  pointer-events: none;
 }
 
 /* How wide the rail is: slim, wide, or (while reading) not there. It changes by degrees, and
    the page reads it too, to keep clear of the rail. */
 body {
   --rail-width: 56px;
+  --rail-gap: var(--gap); /* between the rail and the window's left edge */
   transition: --rail-width var(--slide);
 }
 
@@ -420,6 +441,7 @@ body[data-rail='wide'] {
 
 body[data-screen='reading'] {
   --rail-width: 0px;
+  --rail-gap: 0px;
 }
 
 /* While reading, the rail slides away, and slides back when you leave. */
@@ -442,7 +464,7 @@ body[data-screen='reading'] #rail {
   padding: 0 7px;
   overflow: hidden;
   border: 0;
-  border-radius: 18px; /* a pill; slim, the tab is as wide as it is tall, so a circle */
+  border-radius: 10px; /* a box with rounded corners, as a line of a list is; slim, the tab is as wide as it is tall, so a square */
   background: transparent;
   color: var(--soft);
   text-align: left;
@@ -486,7 +508,7 @@ body[data-rail='wide'] .tab-name {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   opacity: 0;
@@ -548,7 +570,7 @@ body[data-rail='wide'] #rail-fold {
   padding: 0 10px 0 26px; /* set in a little: its name starts just past where the tabs' names do */
   overflow: hidden;
   border: 0;
-  border-radius: 15px;
+  border-radius: 8px;
   background: transparent;
   color: var(--soft);
   text-align: left;
@@ -629,7 +651,7 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   height: 30px;
   padding: 0 10px 0 23px;
   border: 0;
-  border-radius: 15px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   text-align: left;
@@ -662,9 +684,10 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   outline-offset: -2px;
 }
 
-/* The tab you are in: its icon is the filled one, and its name is darker and heavier. (It
-   has no ground of its own: only what is pointed at has.) */
+/* The tab you are in: its icon is the filled one, its name is darker and heavier, and it
+   keeps the ground that a tab pointed at has. */
 .tab[aria-current='true'] {
+  background: var(--hover);
   color: var(--ink);
   font-weight: 500;
 }
@@ -829,23 +852,38 @@ body > main[hidden] {
   display: none;
 }
 
-/* The page: a column no wider than 1320px, in the middle of the window, so the space at its
-   two sides is even. The sidebar opens into the space at the left and the page stays where
-   it is; only in a window too narrow for that does the sidebar push the page along. */
+/* The page: a panel that takes the whole of the window beside the sidebar, however wide,
+   clear of it and of the window's edge by the gap between panels, and as tall as the window
+   leaves it at least. */
 .shelf {
-  max-width: 1320px;
-  margin-left: max(0px, calc(50vw - 660px - var(--rail-width)));
-  padding: 14px 40px 72px;
+  min-height: calc(100vh - 44px - var(--gap));
+  margin: 0 var(--gap) var(--gap);
+  padding: 24px 32px 48px;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  --paper: var(--panel); /* (what is drawn in the paper's colour on it is in its own) */
 }
 
-/* The page's heading; under it, on Home, a line of how long you have read; and at the right,
-   level with the foot of them, whatever stands beside the heading. */
+/* Home is no one panel: its greeting stands on the ground, and under it are its tiles. */
+body[data-view='home'] .shelf {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+
+/* The page's heading; under it, on Finished, a line of how much has been; and at the right,
+   level with it, whatever stands beside the heading: Home's day, or a page's tools. */
 #shelf-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   column-gap: 24px;
-  margin: 0 0 24px;
+  min-height: 36px;
+  margin: 0 0 18px;
+}
+
+body[data-view='home'] #shelf-head {
+  margin: 4px 10px 12px;
 }
 
 #heading {
@@ -859,82 +897,289 @@ body > main[hidden] {
 #heading-under {
   grid-column: 1;
   grid-row: 2;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--soft);
 }
 
 #heading-side {
   grid-column: 2;
   grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-/* Beside Home's heading: a bar for each of the week's days, as tall as that day's share of
-   the longest. A day with nothing read is a dot on the line; a day still to come is fainter. */
-.week {
+/* Beside Home's greeting: the day. */
+.today {
+  color: var(--muted);
+  font: 400 calc(var(--text-size) - 1px) / 1 var(--font-mono);
+  letter-spacing: 0;
+}
+
+/* ---------- Home's tiles ---------- */
+/* Home is a page of tiles, four across: each a panel of its own. The largest, what you had
+   open last, is two across and two down; the week's reading and a short list stand beside
+   it, and under those one of your highlights, two across. What is left over is set two
+   across, or the whole way (app.js says which). In a narrow window they are two across. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(176px, 1fr); /* (they share the window's height) */
+  grid-auto-flow: dense;
+  gap: var(--gap);
+  min-height: calc(100vh - 44px - 56px - var(--gap));
+}
+
+.tile {
   display: flex;
-  flex: none;
-  align-items: flex-end;
-  padding-bottom: 3px; /* its bars onto the line of type under the greeting */
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 20px 16px;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  --paper: var(--panel);
+  color: inherit;
+  text-align: left;
+}
+
+.tile.wide {
+  grid-column: span 2;
+}
+
+.tile.full {
+  grid-column: 1 / -1;
+}
+
+.tile.tall {
+  grid-row: span 2;
+}
+
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A tile's name, at its head; and, in the week's, what is said across from it. */
+.tile-label {
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+}
+
+.tile-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* A tile that lists items: its lines are a list's (below), shorter, under its name. */
+.tile.list {
+  padding-bottom: 10px;
+  container-type: inline-size; /* (its lines drop the parts there is no room for: see .card) */
+}
+
+.tile.list .cards {
+  margin-top: 8px;
+}
+
+.tile .card {
+  --row: 38px;
+}
+
+/* The week's reading: how long, and under it a bar for each day over the day's letter, as
+   tall as that day's share of the longest. A day with nothing read is a mark on the line, a
+   day still to come a fainter one, and today's bar and letter are in the ink. */
+.week-sum {
+  margin-top: 4px;
+  font: var(--title-weight) 22px / 1.2 var(--font-title);
+  letter-spacing: -0.01em;
 }
 
 .week-bars {
   display: flex;
+  flex: 1;
   align-items: flex-end;
-  height: 28px;
-  margin-bottom: 2px; /* and its bars standing on that line */
+  gap: 6px;
+  min-height: 56px;
+  max-height: 132px; /* (in a tall tile the bars are taller, to a point) */
+  margin-top: auto;
 }
 
 .week-bars span {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  width: 11px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   height: 100%;
 }
 
 .week-bars i {
-  width: 5px;
-  height: 2px;
-  border-radius: 1.5px;
-  background: var(--soft);
+  width: 100%;
+  max-width: 22px;
+  height: max(2px, calc(var(--share, 0) * (100% - 20px))); /* its share of the room over the letters */
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
 }
 
-.week-bars .none i {
-  background: var(--muted);
+.week-bars b {
+  color: var(--muted);
+  font: 400 12px / 1 var(--font-mono);
+  letter-spacing: 0;
 }
 
 .week-bars .ahead i {
-  background: var(--line);
+  background: var(--rule);
+}
+
+.week-bars .today i {
+  background: var(--ink);
+}
+
+.week-bars .today b {
+  color: var(--ink);
+}
+
+/* What you had open last: a tile in the ink, written in the panel's colour: dark where the
+   rest is light, and light where the rest is dark, whatever collection it is in. It is a
+   card (it opens its item), but none of a list's line is its own. */
+.card.lead {
+  --tile: var(--ink); /* its ground */
+  --on: var(--panel); /* what is written on it */
+  --quiet: color-mix(in srgb, var(--on) 66%, var(--tile)); /* and its quieter text */
+  display: flex;
+  grid-column: span 2;
+  grid-row: span 2;
+  gap: 0;
+  align-items: stretch;
+  height: auto;
+  margin: 0;
+  padding: 24px 26px 22px;
+  border-radius: var(--panel-radius);
+  background: var(--tile);
+  color: var(--on);
+  transition: background-color 0.16s ease;
+}
+
+.card.lead:hover,
+.card.lead:focus-visible {
+  background: color-mix(in srgb, var(--tile) 92%, var(--on));
+}
+
+.lead .tile-label,
+.lead-by {
+  color: var(--quiet);
+}
+
+.lead-title {
+  display: -webkit-box;
+  margin-top: auto;
+  overflow: hidden;
+  font: var(--title-weight) clamp(34px, 3.4vw, 46px) / 1.12 var(--font-title);
+  letter-spacing: -0.015em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.lead-by {
+  margin-top: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lead-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+/* The word that opens it: a button in what the tile is written in, its word in the tile's own
+   colour. (The whole tile is the button.) */
+.lead-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 28px;
+  padding: 0 13px;
+  border-radius: 7px;
+  background: var(--on);
+  color: var(--tile);
+  font-weight: 500;
+}
+
+/* How far you are: the ring a card has, larger, in what the tile is written in. */
+.lead .card-ring {
+  width: 24px;
+  height: 24px;
+}
+
+.card.tile.lead .ring-track {
+  stroke: color-mix(in srgb, var(--on) 22%, transparent);
+}
+
+.card.tile.lead .ring-done {
+  stroke: var(--on);
+}
+
+/* Home, while the library has nothing in it: the one panel, with the line and the button. */
+.home-empty {
+  min-height: calc(100vh - 44px - 56px - var(--gap));
+  padding: 0 40px 64px;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  --paper: var(--panel);
+}
+
+/* ---------- a list of items ---------- */
+
+/* What stands under a page's name is measured, so that a line can drop what there is no room for. */
+#shelf-body {
+  container-type: inline-size;
 }
 
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--card-width)); /* as many as fit: a card is never stretched */
-  gap: var(--card-gap);
-}
-
-/* A card: what kind of thing it is, its title, who wrote it, and how far you are. Its colour
-   is its own, mixed into the paper. */
-.card {
   display: flex;
   flex-direction: column;
-  height: var(--card-height);
+}
+
+/* A card: one line of a list. Its title and who wrote it take what room there is; after
+   them, each as wide as it is on every line: what kind of thing it is and how long, its
+   collection after a dot of its colour, when it was last opened, and a line showing how far
+   you are with the place in words. A hairline parts it from the next; pointed at, it takes
+   a ground instead, which runs a little past its words at either side. */
+.card {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  height: var(--row);
   min-width: 0;
-  padding: calc(var(--card-pad) - 2px) var(--card-pad) calc(var(--card-pad) - 3px);
-  border: 1px solid color-mix(in srgb, var(--ink) var(--card-line), transparent);
-  border-radius: var(--card-radius);
-  background: color-mix(in srgb, var(--hue) var(--tint), var(--paper));
+  margin: 0 -12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(var(--rule), var(--rule)) center bottom / calc(100% - 24px) 1px no-repeat;
   text-align: left;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.card:not(.slab):last-child,
+.card:not(.slab):has(+ .card:hover),
+.card:not(.slab):has(+ .card:focus-visible) {
+  background: none;
 }
 
 .card:hover,
 .card:focus-visible {
-  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
-  transform: translateY(calc(-1 * var(--card-lift)));
+  background: var(--hover);
 }
 
 .card:focus-visible,
+.tile:focus-visible,
 .tab:focus-visible,
 .tool:focus-visible,
 .pill:focus-visible,
@@ -949,115 +1194,319 @@ body > main[hidden] {
   outline-offset: 2px;
 }
 
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 9px;
-  color: var(--soft);
-  font-size: calc(var(--text-size) - 1px);
+.card:not(.lead):focus-visible {
+  outline-offset: -2px;
 }
 
+.card-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* (The title has what it needs first; who wrote it has what is left.) */
 .card-title {
-  display: -webkit-box;
-  margin: 0 0 7px;
-  overflow: hidden;
-  font: var(--title-weight) var(--title-size) / 1.2 var(--font-title);
-  letter-spacing: -0.01em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-}
-
-.card-author {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--soft);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* The foot: a line showing how far you are, then the place in words ("34%", "New",
-   "Finished"). Pointed at, the words give way to an arrow. */
-.card-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 24px;
-  margin-top: auto;
-}
-
-.meter {
-  flex: 1;
-  height: 2px;
-  border-radius: 1px;
-  background: linear-gradient(to right, var(--meter, color-mix(in srgb, var(--ink) 62%, transparent)) var(--done), color-mix(in srgb, var(--ink) 13%, transparent) var(--done));
-}
-
-/* In a collection, how far you are is drawn in the collection's colour; in none, in the ink. */
-.card:not([data-hue='7']) .meter {
-  --meter: var(--hue);
-}
-
-/* On the Finished page, in place of the line: when it was finished. */
-.card-when {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--soft);
-  font: 400 calc(var(--text-size) - 1px) / 1 var(--font-mono);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.card-end {
-  display: grid;
-  align-items: center;
-  justify-items: end;
-  min-width: 8ch; /* room for "Finished", so every card's line is the same length */
-  font: 400 calc(var(--text-size) - 1px) / 1 var(--font-mono);
-}
-
-.card-end > * {
-  grid-area: 1 / 1;
-}
-
-.card-place {
+.card-author {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   color: var(--soft);
-  font: inherit;
-  letter-spacing: 0;
-  transition: opacity 0.16s ease;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.card-go {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
+.card-head,
+.card-shelf,
+.card-when {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-head {
+  width: 140px;
+}
+
+.card-head > span + span::before {
+  content: ' · ';
+}
+
+.card-shelf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 160px;
+}
+
+.card-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--ink);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  background: var(--hue);
 }
 
-.card-go::before {
-  content: '';
-  width: 16px;
-  height: 16px;
-  background: var(--paper);
-  -webkit-mask: url(icons/arrow-right-linear.svg) center / contain no-repeat;
-  mask: url(icons/arrow-right-linear.svg) center / contain no-repeat;
+.card-shelf-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.card:hover .card-place,
-.card:focus-visible .card-place {
-  opacity: 0;
+.card-when {
+  width: 84px;
 }
 
-.card:hover .card-go,
-.card:focus-visible .card-go {
-  opacity: 1;
-  transform: none;
+/* The foot: a ring showing how far you are, as much of it drawn as has been read, from the
+   top round. What is new or finished says so in a word instead. (On the Finished page it is
+   the ring, drawn whole.) */
+.card-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* In place of the ring, in a word: what is new, and what is finished. */
+.card-state {
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  white-space: nowrap;
+}
+
+/* (In a list the foot is a column, as wide on every line: room for "Finished", and the ring
+   keeps to the right of it. A tile's lines have no columns to keep.) */
+.card-foot {
+  width: 60px;
+}
+
+.tile .card-foot {
+  width: auto;
+}
+
+.card-ring {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+
+.card-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.ring-track {
+  stroke: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+
+.ring-done {
+  stroke: color-mix(in srgb, var(--ink) 62%, transparent);
+  stroke-linecap: round;
+}
+
+/* In a collection, how far you are is drawn in the collection's colour; in none, in the ink. */
+.card:not([data-hue='7']) .ring-done {
+  stroke: var(--hue);
+}
+
+/* What kind of thing it is: in a line, the word. (A card in a grid shows the icon: below.) */
+.card-kind .icon {
+  display: none;
+}
+
+/* Over the Library's list: what each part of a line is, small and quiet, on a hairline. Its
+   parts are named as a card's are, and so are as wide, and drop away with them. */
+.cards-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 32px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: linear-gradient(var(--rule), var(--rule)) center bottom / calc(100% - 24px) 1px no-repeat;
+}
+
+.cards-head > * {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* On the Collections page a line does not say again which collection it is in. */
+body[data-view='collections'] .card-shelf {
+  display: none;
+}
+
+/* With less room a line drops its later parts: the kind first, then the collection, then
+   when it was opened, and in a tile on Home who wrote it too, so that it is a title and a
+   ring. (The room is the page's, under its name, or the tile's.) */
+@container (max-width: 900px) {
+  .card-head {
+    display: none;
+  }
+}
+
+@container (max-width: 740px) {
+  .card-shelf {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .card-when {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .card-author {
+    display: none;
+  }
+}
+
+/* ---------- a grid of cards ---------- */
+
+/* Library and Collections can show their items as cards side by side, and Finished always
+   does. A card is one size wherever it is, and as many stand in a row as fit. */
+.cards.deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 232px);
+  gap: 20px;
+}
+
+/* A card in a grid: over a wash of its collection's colour, its kind's icon and how long it
+   is; its title, large; who wrote it; and at its foot the ring. Pointed at, it lifts a little. */
+.card.slab {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 232px;
+  height: 258px;
+  margin: 0;
+  padding: 14px 16px 13px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.card.slab:hover,
+.card.slab:focus-visible {
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  transform: translateY(-3px);
+}
+
+.card.slab:focus-visible {
+  outline-offset: 2px;
+}
+
+.card.slab.ghost {
+  background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.slab {
+    transition: none;
+  }
+}
+
+.slab .card-head {
+  display: flex;
+  order: -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: auto;
+  height: 20px;
+  margin-bottom: 10px;
+  overflow: visible;
+}
+
+.slab .card-head > span + span::before {
+  content: none;
+}
+
+.slab .card-kind {
+  display: grid;
+}
+
+.slab .card-kind .icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.slab .card-kind-name {
+  display: none;
+}
+
+.card-kind[data-kind='book'] .icon { mask-image: url(icons/book-bold.svg); }
+.card-kind[data-kind='pdf'] .icon { mask-image: url(icons/file-text-bold.svg); }
+.card-kind[data-kind='article'] .icon { mask-image: url(icons/document-text-bold.svg); }
+
+.slab .card-name {
+  display: block;
+  flex: none;
+}
+
+.slab .card-title {
+  display: -webkit-box;
+  margin-bottom: 7px;
+  font: var(--title-weight) 22px / 1.2 var(--font-title);
+  letter-spacing: -0.01em;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.slab .card-author {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.slab .card-shelf,
+.slab > .card-when {
+  display: none;
+}
+
+/* The foot: the ring or the word, at the right; on the Finished page, the day it was
+   finished before the ring. */
+.slab .card-foot {
+  justify-content: space-between;
+  width: auto;
+  height: 20px;
+  margin-top: auto;
+}
+
+.slab .card-foot > .card-when {
+  width: auto;
+}
+
+.slab .card-foot > :only-child {
+  margin-left: auto;
+}
+
+.slab .card-ring {
+  width: 20px;
+  height: 20px;
 }
 
 
@@ -1072,6 +1521,11 @@ body > main[hidden] {
   --hue-5: #e07fb0;
   --hue-6: #e6975f;
   --hue-7: #a39d92;
+  --hue-8: #dd6b6b;
+  --hue-9: #57bfa8;
+  --hue-10: #6f86e6;
+  --hue-11: #bd7bd8;
+  --hue-12: #8795a8;
 }
 
 [data-hue='0'] { --hue: var(--hue-0); }
@@ -1082,18 +1536,23 @@ body > main[hidden] {
 [data-hue='5'] { --hue: var(--hue-5); }
 [data-hue='6'] { --hue: var(--hue-6); }
 [data-hue='7'] { --hue: var(--hue-7); }
+[data-hue='8'] { --hue: var(--hue-8); }
+[data-hue='9'] { --hue: var(--hue-9); }
+[data-hue='10'] { --hue: var(--hue-10); }
+[data-hue='11'] { --hue: var(--hue-11); }
+[data-hue='12'] { --hue: var(--hue-12); }
 
 /* A named stretch of the library: its name and count, a rule running to the edge, then its cards. */
 
 .band {
-  margin: 0 0 36px;
+  margin: 0 0 28px;
 }
 
 .band-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 14px;
+  margin: 0 0 6px;
   font-size: calc(var(--text-size) + 1px);
   font-weight: 500;
 }
@@ -1106,28 +1565,24 @@ body > main[hidden] {
   background: var(--rule);
 }
 
-/* One of your highlights, on Home: the words, washed with their colour as they are on the
-   page (.lights-words); a note written on them; and what they are from, with an arrow. The
-   whole of it is a button: it opens the book there. */
+/* One of your highlights, on Home, in a tile two across: the words, washed with their colour
+   as they are on the page (.lights-words); a note written on them; and at the tile's foot
+   what they are from, with an arrow. The whole of it is a button: it opens the book there. */
 .recall {
-  display: block;
-  max-width: 720px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
+  transition: background-color 0.16s ease;
 }
 
-.recall:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
-  outline-offset: 6px;
+.recall:hover {
+  background: color-mix(in srgb, var(--ink) 3%, var(--panel));
 }
 
 .recall-quote {
-  display: block;
-  font: 400 20px / 1.6 var(--font-title);
+  display: -webkit-box;
+  margin-top: 10px;
+  overflow: hidden;
+  font: 400 18px / 1.55 var(--font-title);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }
 
 .recall-note {
@@ -1144,7 +1599,8 @@ body > main[hidden] {
   display: flex;
   align-items: center;
   gap: 3px;
-  margin-top: 10px;
+  margin-top: auto;
+  padding-top: 12px;
   color: var(--muted);
   font-size: calc(var(--text-size) - 1px);
   transition: color 0.16s ease;
@@ -1312,10 +1768,10 @@ body > main[hidden] {
 }
 
 .begin-add {
-  height: 36px;
-  padding: 0 18px;
+  height: 32px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--ink);
   color: var(--paper);
   font-weight: 500;
@@ -1328,47 +1784,48 @@ body > main[hidden] {
 
 /* ---------- the Collections page ---------- */
 
-/* Above the shelves: the kinds to show, at the left, and the order to put them in, at the right. */
+/* Beside a page's name: the kinds to show, a strip as Settings' are (.seg), and the order to
+   put them in. */
 .shelf-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 28px;
+  gap: 8px;
 }
 
-.pill,
-.sort {
-  height: 30px;
-  padding: 0 13px;
-  border: var(--rule-width) solid var(--rule);
-  border-radius: 15px;
-  background: transparent;
-  color: var(--soft);
-  font-size: calc(var(--text-size) - 1px);
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+.shelf-tools > .seg.kinds,
+.shelf-tools > .seg.lays {
+  margin: 0;
 }
 
-.pill:hover,
-.sort:hover,
-.sort[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--ink);
+.seg.kinds button {
+  flex: none;
+  width: 68px;
 }
 
-.pill[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+.seg.lays button {
+  flex: none;
+  width: 34px;
 }
 
-/* The sort button: an icon and the order now in use. Its menu hangs beneath it. */
+/* The sort button: an icon and the order now in use, on the ground the strip has. Its menu
+   hangs beneath it. */
 .sort {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-left: auto;
-  padding-left: 10px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--hover);
   color: var(--ink);
+  font-size: calc(var(--text-size) - 1px);
+  transition: background-color 0.12s ease;
+}
+
+.sort:hover,
+.sort[aria-expanded='true'] {
+  background: var(--press);
 }
 
 .sort-icon {
@@ -1701,10 +2158,10 @@ body > main[hidden] {
   flex: none;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 18px;
+  height: 32px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--ink);
   color: var(--paper);
   font-weight: 500;
@@ -1723,10 +2180,10 @@ body > main[hidden] {
 .add-field {
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 0 16px;
+  height: 32px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   outline: none;
   background: var(--hover);
   color: var(--ink);
@@ -1818,7 +2275,7 @@ body > main[hidden] {
   height: 32px;
   padding: 0 6px 0 10px;
   border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-  border-radius: 16px;
+  border-radius: 10px;
   color: var(--muted);
   cursor: text;
 }
@@ -2083,7 +2540,7 @@ body > main[hidden] {
 }
 
 .set-row > .seg button {
-  padding: 0 16px;
+  padding: 0 13px;
 }
 
 .set-row > .dots {
@@ -2124,7 +2581,7 @@ body > main[hidden] {
   align-items: center;
   height: 32px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: transparent;
   color: var(--soft);
 }
@@ -2290,10 +2747,10 @@ body > main[hidden] {
 
 .set-button {
   flex: none;
-  height: 36px; /* a pill as tall as a tab, as the strips are */
-  padding: 0 16px;
+  height: 32px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--hover);
   color: var(--ink);
   font-size: calc(var(--text-size) - 1px);
@@ -2403,7 +2860,7 @@ body > main[hidden] {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--hover);
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
@@ -2548,7 +3005,7 @@ body > main[hidden] {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 18px; /* a pill as tall as a tab (36px), and as round */
+  border-radius: 9px; /* a box with rounded corners, a little shorter than a tab (32px) */
   background: var(--hover);
 }
 
@@ -2563,7 +3020,7 @@ body > main[hidden] {
   bottom: 2px;
   left: 2px;
   width: calc((100% - 4px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
-  border-radius: 16px;
+  border-radius: 7px;
   background: var(--ink);
   transform: translateX(calc(var(--i, 0) * (100% + 2px)));
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -2625,10 +3082,10 @@ body > main[hidden] {
 .seg button {
   position: relative; /* over the pill */
   flex: 1;
-  height: 32px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 7px;
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
@@ -2658,6 +3115,26 @@ body > main[hidden] {
   outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
   outline-offset: 1px;
 }
+
+/* How the app looks (as the Mac does, light, dark), and how a page lays its items out (a
+   list, a grid): an icon each, named by its tip. */
+.seg button[data-look],
+.seg button[data-lay] {
+  display: grid;
+  place-items: center;
+}
+
+.seg button[data-look] .icon,
+.seg button[data-lay] .icon {
+  width: 18px;
+  height: 18px;
+}
+
+[data-look='system'] .icon { mask-image: url(icons/monitor-linear.svg); }
+[data-look='light'] .icon { mask-image: url(icons/sun-2-linear.svg); }
+[data-look='dark'] .icon { mask-image: url(icons/moon-linear.svg); }
+[data-lay='list'] .icon { mask-image: url(icons/hamburger-menu-linear.svg); }
+[data-lay='grid'] .icon { mask-image: url(icons/widget-linear.svg); }
 
 /* Smaller and larger: the same letter at two sizes. */
 .seg .seg-small {
@@ -2702,6 +3179,12 @@ body.dragging * {
   z-index: 20;
   margin: 0;
   pointer-events: none;
+}
+
+/* (A line of a list, carried: on a ground of its own, lifted off the page.) */
+.card.ghost {
+  background: var(--raised);
+  box-shadow: var(--shadow-small);
 }
 
 /* Let go, the copy slides onto the thing's new place. */
@@ -2759,9 +3242,9 @@ body.dragging * {
   gap: 9px;
   width: max-content;
   margin: -2px 0 14px -2px;
-  padding: 8px 10px;
+  padding: 8px; /* (the same all round, so the end colours sit in the middle of the round ends) */
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 999px; /* round at its ends, as its colours are: the one thing here that is not boxed */
 }
 
 .swatch {
@@ -2839,7 +3322,7 @@ body.dragging * {
   margin: -6px -12px -6px -2px;
   padding: 0 12px 0 8px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
@@ -3090,7 +3573,7 @@ label.filing-row {
   margin: 0 -12px 0 0;
   padding: 0 12px 0 8px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);

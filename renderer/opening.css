@@ -17,8 +17,8 @@
   z-index: 100; /* over everything else in the window */
   display: grid;
   place-items: center;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--ground); /* the ground the library's panels stand on, which it uncovers */
+  color: var(--library-ink);
   -webkit-app-region: drag; /* the window can still be moved while it plays */
 }
 
