@@ -16,8 +16,8 @@ you are reading, using a subscription or key you already have.
 ## What it does
 
 - **A library of your own.** Add EPUBs and PDFs, or save an article from its web address.
-  Everything is kept as plain files in a folder you can move (`~/Documents/Inquisitive`
-  unless you choose another in Settings).
+  See it as a list or as a grid of cards. Everything is kept as plain files in a folder
+  you can move (`~/Documents/Inquisitive` unless you choose another in Settings).
 - **A reader.** Books and articles read as pages or as one scrolling column; PDFs scroll.
   Contents, find, footnotes that pop up beside the text, links inside PDFs, and six
   themes from white to black.
@@ -30,6 +30,10 @@ you are reading, using a subscription or key you already have.
 - **Chat beside the page.** Ask about the book that is open. The model reads the book
   itself: it can look at the contents, read a chapter, search, see where you are, and go
   through your highlights. Chats are kept per book.
+
+<p align="center">
+  <img src="docs/library-light.png" alt="The Library in Inquisitive as a grid: a card for each book, PDF and article, tinted with its collection's colour, with a ring showing how far you have read" width="860">
+</p>
 
 ## The model is yours
 

@@ -109,6 +109,19 @@
       </div>
     </aside>
 
+    <!-- What turns a drawing made for pale paper into one for the chat's dark paper (style.css, .chat-drawing):
+         white comes to that paper and black to its ink, by even steps between, and each colour keeps its hue. -->
+    <svg id="inks" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="chat-night" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="-0.803922" intercept="0.921569" />
+          <feFuncG type="linear" slope="-0.803922" intercept="0.921569" />
+          <feFuncB type="linear" slope="-0.803922" intercept="0.921569" />
+        </feComponentTransfer>
+        <feColorMatrix type="hueRotate" values="180" />
+      </filter>
+    </svg>
+
     <!-- DOMPurify cleans what comes out of a book before it is put on the page. -->
     <script src="../node_modules/dompurify/dist/purify.min.js"></script>
     <!-- marked turns what a model writes (Markdown) into the page's own elements; DOMPurify then cleans it. -->

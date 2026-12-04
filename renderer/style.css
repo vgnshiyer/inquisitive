@@ -40,10 +40,6 @@
   /* So is its quieter text a colour in its own right there (and in the app's own dark),
      in place of the ink mixed with the paper. */
   --soft-ink: #6f6353;
-  /* The chat's paper is this one a step brighter: what is mixed into it, and how much. On a
-     light paper that is white; on a dark one, the ink (below). */
-  --chat-with: #ffffff;
-  --chat-mix: 45%;
   --wash: 48%; /* how much of its colour a highlight lays over the page */
   --shade: 0%; /* and how much that colour is darkened first: on a paper of middling darkness (Dusk), where a pale wash would leave the ink hard to read */
   --select: rgba(31, 111, 229, 0.36); /* behind selected text: the one colour that is not paper, ink or a collection's */
@@ -68,7 +64,7 @@
   --panel-radius: 16px; /* a panel's corners */
   --gap: 10px; /* between one panel and the next, and between a panel and the window's edge */
   --row: 46px; /* how tall a line of a list is */
-  --card-wash: 12%; /* how much of its collection's colour a card in a grid takes */
+  --card-wash: 7%; /* how much of its collection's colour a card in a grid takes: a hint of it */
   --rule-width: 1px; /* how thick a band's rule is */
   --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other face */
   --read-font: var(--font); /* the face of what is being read: --font or --font-serif */
@@ -93,19 +89,17 @@
     --panel: #1e1e1e;
     --library-ink: #ebebeb;
     --library-soft: #b3b3b3;
-    --card-wash: 9%;
+    --card-wash: 5%;
     --soft-mix: 66%;
     --muted-mix: 44%;
     --line-mix: 14%;
     --hover-mix: 6%;
     --press-mix: 9%;
-    /* (white, thinly: on the paper it comes to #242424, and then #292929; on a menu or the
-       chat, whose surfaces are a step lighter, it is still a step lighter than they are) */
+    /* (white, thinly: on the paper it comes to #242424, and then #292929; on a menu, whose
+       surface is a step lighter, it is still a step lighter than that is) */
     --hover-fill: rgb(255 255 255 / 4.37%);
     --press-fill: rgb(255 255 255 / 6.6%);
     --soft-ink: #b3b3b3;
-    --chat-with: var(--ink);
-    --chat-mix: 5%;
     --wash: 42%;
     --select: rgba(74, 144, 240, 0.42);
     --raised: color-mix(in srgb, var(--ink) 7%, var(--paper));
@@ -164,18 +158,17 @@
 /* And each its own amounts of ink (see the root), worked out so that on every paper what is
    pointed at stands out by the same step, what is chosen by the same larger one, quiet text
    is as easy to read, and the ink is easy to read on a highlight. */
-[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: #ffffff; --chat-mix: 0%; }
-[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #e3d8c3; --press-fill: #dbcdb2; --soft-ink: #6f6353; --chat-with: #ffffff; --chat-mix: 45%; }
-[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: #ffffff; --chat-mix: 25%; }
-[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: var(--ink); --chat-mix: 5%; }
-[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: rgb(255 255 255 / 4.37%); --press-fill: rgb(255 255 255 / 6.6%); --soft-ink: #b3b3b3; --chat-with: var(--ink); --chat-mix: 5%; }
-[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; --chat-with: var(--ink); --chat-mix: 5%; }
+[data-theme='white'] { --soft-mix: 66%; --muted-mix: 53%; --line-mix: 14%; --hover-mix: 7.5%; --press-mix: 12%; --wash: 42%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; }
+[data-theme='light'] { --soft-mix: 75.5%; --muted-mix: 60%; --line-mix: 15.5%; --hover-mix: 9%; --press-mix: 14.5%; --wash: 48%; --hover-fill: #e3d8c3; --press-fill: #dbcdb2; --soft-ink: #6f6353; }
+[data-theme='sepia'] { --soft-mix: 76%; --muted-mix: 62%; --line-mix: 16%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 58%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; }
+[data-theme='dusk'] { --soft-mix: 82%; --muted-mix: 58.5%; --line-mix: 12.5%; --hover-mix: 9.5%; --press-mix: 15%; --wash: 45%; --shade: 40%; --select: rgba(74, 144, 240, 0.32); --hover-fill: initial; --press-fill: initial; --soft-ink: initial; }
+[data-theme='dark'] { --soft-mix: 66%; --muted-mix: 44%; --line-mix: 14%; --hover-mix: 6%; --press-mix: 9%; --wash: 42%; --hover-fill: rgb(255 255 255 / 4.37%); --press-fill: rgb(255 255 255 / 6.6%); --soft-ink: #b3b3b3; }
+[data-theme='black'] { --soft-mix: 66%; --muted-mix: 50%; --line-mix: 17%; --hover-mix: 9.5%; --press-mix: 13%; --wash: 40%; --hover-fill: initial; --press-fill: initial; --soft-ink: initial; }
 
-/* The colours mixed from a paper and its ink, wherever either is given: at the root, on
-   whatever wears a theme of its own, and in the chat, whose paper is its own (below). */
+/* The colours mixed from a paper and its ink, wherever either is given: at the root, and on
+   whatever wears a theme of its own. */
 :root,
-[data-theme],
-#chat-inner {
+[data-theme] {
   --soft: var(--soft-ink, color-mix(in srgb, var(--ink) var(--soft-mix), var(--paper)));
   --muted: color-mix(in srgb, var(--ink) var(--muted-mix), var(--paper));
   --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent); /* the one outline colour */
@@ -184,17 +177,54 @@
   --rule: var(--hover); /* a rule across the page: the colour of what is pointed at */
 }
 
-/* The chat's paper: the page's, a step brighter (on White, which has no brighter, the page's
-   own). (Given where the page's is, not in the chat, which takes it for its own paper: there
-   the two would each be made of the other.) */
-:root,
-[data-theme] {
-  --chat-paper: color-mix(in srgb, var(--chat-with) var(--chat-mix), var(--paper));
-}
-
 /* How light a turned-over page's marks are: about the theme's ink. */
 [data-theme='dusk'],
 [data-theme='black'] { --leaf-light: 0.8; }
+
+/* ---------- the app's own colours ---------- */
+
+/* While something is read only the page wears the reader's colour. What is the app's and not
+   the page's is in the library's colours whatever the page is: the chat beside it, and what
+   floats over it (a menu, a panel, a tip, the tray at a selection, a note or a looked-up
+   word in its pop-up, a dialog). Over a page in one of the reader's light colours that is the
+   library's light, and over a dark one its dark: these are the library's colours for each,
+   as at the root. With no colour chosen for reading they are what the app is wearing, and
+   come from the root. */
+:root:is([data-theme='white'], [data-theme='light'], [data-theme='sepia']) :is(#chat, body > :is(.menu, .tip, .picker, .notepop, .veil)) {
+  --panel: #fafaf9;
+  --library-ink: #1f1f21;
+  --library-soft: #66676b;
+  --muted-mix: 60%;
+  --line-mix: 15.5%;
+  --raised: color-mix(in srgb, #fff 55%, #efede8);
+  --select: rgba(31, 111, 229, 0.36);
+}
+
+:root:is([data-theme='dusk'], [data-theme='dark'], [data-theme='black']) :is(#chat, body > :is(.menu, .tip, .picker, .notepop, .veil)) {
+  --panel: #1e1e1e;
+  --library-ink: #ebebeb;
+  --library-soft: #b3b3b3;
+  --muted-mix: 44%;
+  --line-mix: 14%;
+  --raised: color-mix(in srgb, #ebebeb 7%, #1a1a1a);
+  --select: rgba(74, 144, 240, 0.42);
+}
+
+/* And in them, as on the library's panels: its ink, its quieter ink, and that ink thinned
+   for what is pointed at, what is chosen, and a rule. (In the library these are the window's
+   already.) */
+#chat-inner,
+body[data-screen='reading'] > :is(.menu, .tip, .picker, .notepop, .veil) {
+  --paper: var(--panel);
+  --ink: var(--library-ink);
+  --soft: var(--library-soft);
+  --muted: color-mix(in srgb, var(--ink) var(--muted-mix), var(--paper));
+  --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent);
+  --hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  --press: color-mix(in srgb, var(--ink) 11%, transparent);
+  --rule: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
 
 * {
   box-sizing: border-box;
@@ -328,6 +358,13 @@ body[data-screen='library'] #mist {
 #reading-tools .tool.on {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* At the top of the window (in the bar, and over the chat) what is pointed at, and what is
+   on, is filled as a circle. */
+#top .tool,
+#chat-head .tool {
+  border-radius: 50%;
 }
 
 /* The one at the left widens the rail to show the tabs' names, and narrows it again. */
@@ -961,6 +998,35 @@ body[data-view='home'] #shelf-head {
   }
 }
 
+/* With a list under them, the tiles keep a height of their own and the list takes what
+   height the window has left (two lists stand side by side and share it). */
+.tiles-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: calc(100vh - 44px - 56px - var(--gap));
+}
+
+.tiles-page > .tiles {
+  flex: none;
+  grid-auto-rows: 176px;
+  min-height: 0;
+}
+
+.tiles-rest {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--gap);
+}
+
+@media (max-width: 900px) {
+  .tiles-rest {
+    grid-auto-flow: row;
+  }
+}
+
 /* A tile's name, at its head; and, in the week's, what is said across from it. */
 .tile-label {
   color: var(--soft);
@@ -979,7 +1045,11 @@ body[data-view='home'] #shelf-head {
   container-type: inline-size; /* (its lines drop the parts there is no room for: see .card) */
 }
 
+/* The room for its lines is the tile's, whatever number of lines is in it (never less than
+   the fewest it shows): how many are shown follows from that room (listTile in app.js). */
 .tile.list .cards {
+  flex: 1 1 0;
+  min-height: calc(var(--least, 3) * 38px);
   margin-top: 8px;
 }
 
@@ -1167,7 +1237,9 @@ body[data-view='home'] #shelf-head {
   text-align: left;
 }
 
-.card:not(.slab):last-child,
+/* No hairline under the last line, nor over the one pointed at. (The last line still takes
+   the ground when it is the one pointed at.) */
+.card:not(.slab):last-child:not(:hover, :focus-visible),
 .card:not(.slab):has(+ .card:hover),
 .card:not(.slab):has(+ .card:focus-visible) {
   background: none;
@@ -1271,8 +1343,7 @@ body[data-view='home'] #shelf-head {
 }
 
 /* The foot: a ring showing how far you are, as much of it drawn as has been read, from the
-   top round. What is new or finished says so in a word instead. (On the Finished page it is
-   the ring, drawn whole.) */
+   top round. What is new or finished says so in a word instead. */
 .card-foot {
   display: flex;
   flex: none;
@@ -1296,6 +1367,12 @@ body[data-view='home'] #shelf-head {
 
 .tile .card-foot {
   width: auto;
+}
+
+/* (A list across the page under Home's tiles is long enough to have columns, as the
+   Library's has: a line with a ring and a line with a word keep the same ones.) */
+.tiles-rest .card-foot {
+  width: 60px;
 }
 
 .card-ring {
@@ -1390,8 +1467,12 @@ body[data-view='collections'] .card-shelf {
 }
 
 /* A card in a grid: over a wash of its collection's colour, its kind's icon and how long it
-   is; its title, large; who wrote it; and at its foot the ring. Pointed at, it lifts a little. */
+   is; its title, large; who wrote it; and at its foot the ring. It is a book: its corners
+   are tighter at the left, where the spine is, and pointed at, its cover turns a little on
+   that spine, off the page behind it. */
 .card.slab {
+  position: relative;
+  isolation: isolate; /* (its cover and page are drawn behind its words, and behind nothing else) */
   flex-direction: column;
   align-items: stretch;
   gap: 0;
@@ -1399,29 +1480,81 @@ body[data-view='collections'] .card-shelf {
   height: 258px;
   margin: 0;
   padding: 14px 16px 13px;
+  border: 1px solid transparent; /* (the edge is the cover's, below) */
+  border-radius: 7px var(--card-radius) var(--card-radius) 7px;
+  background: none;
+  transform-origin: 0 50%;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The cover (::after), which is the card's ground and edge and turns with it; and the page
+   (::before), the same but a little rounder at the fore-edge, which stays where it is: it
+   is turned back by as much as the card is turned, so it shows at the fore-edge and the
+   foot. Closed, the page is not drawn (two edges in one place would darken it); it is there
+   from the moment the cover begins to turn until it has shut. Both are the card, so the
+   pointer is over it wherever either is. */
+.card.slab::before,
+.card.slab::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-  border-radius: var(--card-radius);
+  border-radius: inherit;
   background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
-  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.card.slab::before {
+  z-index: -2;
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  border-radius: 7px calc(var(--card-radius) + 2px) calc(var(--card-radius) + 2px) 7px;
+  opacity: 0;
+  transform-origin: 0 50%;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0s 0.3s;
+}
+
+.card.slab::after {
+  transition: border-color 0.16s ease;
 }
 
 .card.slab:hover,
 .card.slab:focus-visible {
+  transform: skewY(-1deg) scaleX(0.978);
+}
+
+.card.slab:hover::before,
+.card.slab:focus-visible::before {
+  opacity: 1;
+  transform: scaleX(calc(1 / 0.978)) skewY(1deg);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0s;
+}
+
+.card.slab:hover::after,
+.card.slab:focus-visible::after {
   border-color: color-mix(in srgb, var(--ink) 30%, transparent);
-  transform: translateY(-3px);
 }
 
 .card.slab:focus-visible {
   outline-offset: 2px;
 }
 
+/* (Carried, it is a cover alone, where the pointer has it.) */
 .card.slab.ghost {
-  background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
+  position: fixed;
+  background: none;
 }
 
+/* With motion reduced the cover stays shut, and only its edge darkens. */
 @media (prefers-reduced-motion: reduce) {
-  .card.slab {
+  .card.slab,
+  .card.slab:hover,
+  .card.slab:focus-visible {
+    transform: none;
     transition: none;
+  }
+
+  .card.slab::before {
+    display: none;
   }
 }
 
@@ -1488,7 +1621,7 @@ body[data-view='collections'] .card-shelf {
 }
 
 /* The foot: the ring or the word, at the right; on the Finished page, the day it was
-   finished before the ring. */
+   finished before the word. */
 .slab .card-foot {
   justify-content: space-between;
   width: auto;
@@ -1819,7 +1952,6 @@ body[data-view='collections'] .card-shelf {
   border-radius: 9px;
   background: var(--hover);
   color: var(--ink);
-  font-size: calc(var(--text-size) - 1px);
   transition: background-color 0.12s ease;
 }
 
@@ -1924,10 +2056,11 @@ body[data-view='collections'] .card-shelf {
   color: var(--ink);
 }
 
-/* The choice now in force. */
+/* The choice now in force: on the ink, and heavier, as the tab you are in is. */
 .menu-item.on {
   background: var(--ink);
   color: var(--paper);
+  font-weight: 500;
 }
 
 .menu-item.danger,
@@ -2753,7 +2886,6 @@ body[data-view='collections'] .card-shelf {
   border-radius: 9px;
   background: var(--hover);
   color: var(--ink);
-  font-size: calc(var(--text-size) - 1px);
   transition: background-color 0.12s ease;
 }
 
@@ -3004,7 +3136,7 @@ body[data-view='collections'] .card-shelf {
   position: relative;
   display: flex;
   gap: 2px;
-  padding: 2px;
+  padding: 3px; /* the strip's own ground shows this far around the choice in force */
   border-radius: 9px; /* a box with rounded corners, a little shorter than a tab (32px) */
   background: var(--hover);
 }
@@ -3016,11 +3148,11 @@ body[data-view='collections'] .card-shelf {
 .seg::before {
   content: '';
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
-  border-radius: 7px;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
+  border-radius: 6px;
   background: var(--ink);
   transform: translateX(calc(var(--i, 0) * (100% + 2px)));
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -3082,13 +3214,12 @@ body[data-view='collections'] .card-shelf {
 .seg button {
   position: relative; /* over the pill */
   flex: 1;
-  height: 28px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--soft);
-  font-size: calc(var(--text-size) - 1px);
   transition: background-color 0.12s ease, color 0.16s ease;
 }
 
@@ -3097,9 +3228,11 @@ body[data-view='collections'] .card-shelf {
   color: var(--ink);
 }
 
+/* (The one chosen is heavier too, as the tab you are in is in the sidebar.) */
 .seg button[aria-pressed='true'],
 .seg button[aria-pressed='true']:hover {
   color: var(--paper);
+  font-weight: 500;
 }
 
 /* A button that is no choice (a size of A) shows a wash while it is pressed. */
@@ -3322,7 +3455,7 @@ body.dragging * {
   margin: -6px -12px -6px -2px;
   padding: 0 12px 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px; /* round at its ends */
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
@@ -3561,6 +3694,20 @@ label.filing-row {
   font-size: var(--text-size);
 }
 
+/* The day something was finished: the same field, with the calendar's mark at its end. */
+.details-day::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 4px;
+  border-radius: 50%;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.details-day::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--hover);
+  opacity: 1;
+}
+
 /* What fills them in, at the end of the title's line: the assistant's asterisk and what a
    press will do; its words, not its wash, end on the dialog's margin. While it reads, the
    asterisk ticks as the app's does when it is busy. */
@@ -3573,7 +3720,7 @@ label.filing-row {
   margin: 0 -12px 0 0;
   padding: 0 12px 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px; /* round at its ends */
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
@@ -4179,6 +4326,14 @@ body[data-screen='reading'] #mist {
   font-size: 46px;
 }
 
+/* And in the middle of the chat, smaller, while the chat last added to is being fetched. (It
+   is there sooner than in the reader: the panel is still sliding in for the first fifth of a
+   second, so only a wait too short to see at all goes without it.) */
+#chat-thread > .tick.wait {
+  font-size: 30px;
+  animation: tick 1s cubic-bezier(0.5, 0, 0.2, 1) infinite, arrive 0.2s ease 0.1s backwards;
+}
+
 @keyframes tick {
   0% {
     transform: rotate(0);
@@ -4192,7 +4347,8 @@ body[data-screen='reading'] #mist {
 @media (prefers-reduced-motion: reduce) {
   .tick,
   .tick.late,
-  .tick.wait {
+  .tick.wait,
+  #chat-thread > .tick.wait {
     animation: none;
   }
 }
@@ -4622,6 +4778,8 @@ body[data-chat] #chat {
   transition: none;
 }
 
+/* (The chat is in the library's colours, not the reader's: see "the app's own colours".) */
+
 #chat-inner {
   position: relative; /* (its head and the mist under it lie over the thread) */
   box-sizing: border-box;
@@ -4630,12 +4788,11 @@ body[data-chat] #chat {
   width: var(--chat-width);
   height: 100%;
   border-left: 1px solid var(--line);
-  /* It stands on a paper of its own, a step brighter than the page's whatever the page's is,
-     so that it is told from the page. What is mixed from the paper is mixed from this one
-     here (above); what is pointed at, and what is asked, are filled as in the rest of the
-     window: on the Light paper with its own creams, elsewhere with the ink thinned. */
-  --paper: var(--chat-paper);
+  /* Its paper is a panel's and its ink the library's, whatever colour the page is (see "the
+     app's own colours"). They change by degrees, as the window's do. */
   background: var(--paper);
+  color: var(--ink);
+  transition: --paper var(--slide), --ink var(--slide);
 }
 
 /* As with a page and the top bar: the thread runs under the chat's head to the top of the
@@ -4755,7 +4912,14 @@ body.chat-sizing {
 }
 
 [data-chat='list'] .icon { mask-image: url(icons/history-linear.svg); }
-[data-chat='new'] .icon { mask-image: url(icons/pen-new-square-linear.svg); }
+/* (The square of this one is drawn to the icon's edge, where the clock beside it stops short:
+   it is drawn a step smaller, so the two are one size, 18px across; its line is a little
+   thicker in the file to be as thick as theirs when drawn.) */
+[data-chat='new'] .icon {
+  mask-image: url(icons/pen-new-square-linear.svg);
+  -webkit-mask-size: 20px;
+  mask-size: 20px;
+}
 [data-chat='close'] .icon,
 [data-chat='unquote'] .icon { mask-image: url(icons/close-linear.svg); }
 
@@ -4937,16 +5101,18 @@ body.chat-sizing {
   text-decoration-color: currentColor;
 }
 
-/* A drawing in an answer: as wide as the column, on a plate of pale paper in dark ink
-   whatever the app's own colours are (as a figure is printed in a book), since the colours
-   in it were chosen for that. What in it is given no colour is in that ink. While it is
-   still being written there is a line in its place, in the app's colours. */
+/* A drawing in an answer: as wide as the column, on the chat's own paper, inside an outline,
+   in the chat's ink (what in it is given no colour is in that ink). The colours in it were
+   chosen for a pale paper. Where the chat is dark they are turned for it (index.html,
+   #chat-night): the drawing's white comes to the chat's paper and its black to the chat's
+   ink, with every colour between keeping its hue, so a pale fill under dark words becomes
+   a deep one under light words. While a drawing is still being written there is a line in
+   its place. */
 .chat-drawing {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f6f1e6;
-  color: #40332a;
+  color: var(--ink);
 }
 
 .chat-drawing svg {
@@ -4955,6 +5121,25 @@ body.chat-sizing {
   height: auto;
   fill: currentColor;
   font-family: inherit;
+}
+
+/* (Dark: the chat is beside a dark page, or the app is dark and no colour is chosen for
+   reading. Black is what the turning makes the chat's ink of.) */
+:root:is([data-theme='dusk'], [data-theme='dark'], [data-theme='black']) .chat-drawing svg {
+  color: #000;
+  filter: url(#chat-night);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .chat-drawing svg {
+    color: #000;
+    filter: url(#chat-night);
+  }
+}
+
+#inks {
+  position: absolute;
+  pointer-events: none;
 }
 
 .chat-drawing.coming {
@@ -5254,6 +5439,7 @@ body.chat-sizing {
    pale. While an answer is coming it stops it instead. */
 #chat-send,
 #chat-send:hover {
+  border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
 }

@@ -59,7 +59,7 @@ const SORTS = [
 /** The order with this name: [its name, what a button calls it, how it compares two items]. */
 const sortOf = (id) => SORTS.flatMap(([, orders]) => orders).find(([key]) => key === id);
 
-const RECENT = 4; // how many of the latest additions Home shows
+const RECENT = 4; // how many lines a list under Home's tiles shows at the least (it shows as many as fit the window)
 const MORE = 3; // how many started items Home shows after the one to carry on with
 const STALE = 30; // days unopened after which a started item leaves Home (it stays in Library)
 const NEAR = 0.8; // how far through a thing is close to finishing
@@ -646,7 +646,7 @@ function openedOf(item) {
     showing how far you are. Where there is less room (a tile on Home, a narrow window) the
     later parts drop away, the kind first (style.css). As a `slab` it is a card in a grid
     instead: its kind's icon and how long it is, its title large, who wrote it, and the ring
-    at its foot. A dated card (always a slab) says at its foot the day it was finished. */
+    at its foot. A dated card (always a slab) says at its foot the day it was finished, before the word. */
 function card(item, dated, slab) {
   const made = el('button', slab ? 'card slab' : 'card');
   made.type = 'button';
@@ -667,11 +667,11 @@ function card(item, dated, slab) {
   const foot = el('span', 'card-foot');
   const on = el('span', 'card-when', dated ? finishedOf(item) : openedOf(item));
   // (A line has its day in a column of its own; Finished's cards say theirs at the foot.)
-  // What is new or finished says so in a word, in place of the ring. (On the Finished page
-  // every card would say the same: there it is the day, and a ring drawn whole.)
+  // What is new or finished says so in a word, in place of the ring (on the Finished page
+  // too, after the day, as the same card says it everywhere else).
   const state = !item.progress ? 'New' : item.progress >= 1 ? 'Finished' : '';
-  if (dated) foot.append(on, ring(item));
-  else foot.append(state ? el('span', 'card-state', state) : ring(item));
+  if (dated) foot.append(on);
+  foot.append(state ? el('span', 'card-state', state) : ring(item));
   made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
   wire(made, item);
   return made;
@@ -819,18 +819,32 @@ function leadTile(item) {
   return made;
 }
 
-/** A tile that lists a few items under a name. */
-function listTile(name, list, size = '') {
+/** A tile that lists items under a name: as many of them as fit its height, and never fewer
+    than `least` (or all there are). */
+function listTile(name, list, size = '', least = 3) {
   const made = el('section', ('tile list ' + size).trim());
-  made.append(el('span', 'tile-label', name), grid(list));
+  const lines = grid(list.slice(0, least));
+  lines.style.setProperty('--least', least);
+  made.append(el('span', 'tile-label', name), lines);
+  // (The room for lines does not go by how many are in it: see .tile.list .cards.)
+  const watch = new ResizeObserver(() => {
+    if (!lines.isConnected) return watch.disconnect();
+    const line = lines.firstElementChild?.getBoundingClientRect().height;
+    if (!line) return;
+    const fit = Math.min(list.length, Math.max(least, Math.floor(lines.clientHeight / line)));
+    while (lines.children.length > fit) lines.lastElementChild.remove();
+    if (lines.children.length < fit) lines.append(...list.slice(lines.children.length, fit).map((item) => card(item)));
+  });
+  watch.observe(lines);
   return made;
 }
 
 /** Home: a page of tiles. What you had open last, largest; beside it the week's reading and
     what is close to finishing (or, with nothing close, what else you are reading); under
-    those one of your highlights; and then whatever else there is of what you are reading and
-    what was added lately. A tile with nothing to show is left out, and the others take up
-    its room. */
+    those one of your highlights. These keep a height of their own. Under them, taking what
+    height the window has left: whatever else there is of what you are reading, and what was
+    added lately. A list shows as many lines as fit its tile. A tile with nothing to show is
+    left out, and the others take up its room. */
 function home() {
   if (!items.length) {
     const made = el('div', 'home-empty');
@@ -840,8 +854,8 @@ function home() {
   const { lead, more, near } = going();
   // What is already on the page is not shown a second time.
   const under = [lead, ...more, ...near];
-  const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added).slice(0, RECENT);
-  const lists = [['Close to finishing', near], ['Also reading', more], ['Recently added', recent]].filter(([, list]) => list.length);
+  const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added);
+  const lists = [['Close to finishing', near], ['Also reading', more]].filter(([, list]) => list.length);
   const recall = recallTile();
   const made = el('div', 'tiles');
   if (lead) made.append(leadTile(lead));
@@ -849,14 +863,21 @@ function home() {
   made.append(days);
   // Beside the largest tile: the week and one list, and under them the highlight (or a second list).
   const first = lists.shift();
-  if (first) made.append(listTile(first[0], first[1].slice(0, 3)));
+  if (first) made.append(listTile(...first));
   else days.classList.add('wide');
-  const second = recall ?? (lists.length ? listTile(...lists.shift(), 'wide') : null);
+  const other = recall ? null : lists.shift();
+  const second = recall ?? (other ? listTile(...other, 'wide') : null);
   if (second) made.append(second);
   else if (lead) for (const tile of made.querySelectorAll('.tile:not(.lead)')) tile.classList.add('tall');
-  // The rest: side by side, or one across the page.
-  made.append(...lists.map(([name, list]) => listTile(name, list, lists.length === 1 ? 'full' : 'wide')));
-  return [made];
+  // The rest, under those: one across the page, or two side by side. (With nothing for there,
+  // the tiles share the window's height between them.)
+  if (recent.length) lists.push(['Recently added', recent]);
+  if (!lists.length) return [made];
+  const rest = el('div', 'tiles-rest');
+  rest.append(...lists.map(([name, list]) => listTile(name, list, '', RECENT)));
+  const page = el('div', 'tiles-page');
+  page.append(made, rest);
+  return [page];
 }
 
 // ---------- one of your highlights, on Home ----------
@@ -1752,6 +1773,20 @@ function openDetails(item) {
   head.append(heading);
   form.append(head, title.label, author.label);
 
+  // What is finished says the day it was, and that day can be changed (to any up to today).
+  const day = (time) => {
+    const on = new Date(time);
+    return `${on.getFullYear()}-${String(on.getMonth() + 1).padStart(2, '0')}-${String(on.getDate()).padStart(2, '0')}`;
+  };
+  let ended = null;
+  if (item.progress >= 1) {
+    ended = field('Finished', item.finished == null ? '' : day(item.finished), '');
+    ended.input.type = 'date';
+    ended.input.classList.add('details-day');
+    ended.input.max = day(Date.now());
+    form.append(ended.label);
+  }
+
   // Filling them in, from beside the dialog's title: asked for, it reads; answered, the fields say what it said, and the
   // same line puts back what they said before.
   let open = true;
@@ -1807,6 +1842,14 @@ function openDetails(item) {
     if (!title.input.value.trim()) return;
     item.title = title.input.value.replace(/\s+/g, ' ').trim();
     item.author = author.input.value.replace(/\s+/g, ' ').trim();
+    // (A day that was changed: that day, at the hour it had, or at noon where it had none. One cleared, or after today, is left as it was.)
+    const chosen = ended?.input.value;
+    if (chosen && chosen <= ended.input.max && chosen !== (item.finished == null ? '' : day(item.finished))) {
+      const [y, m, d] = chosen.split('-').map(Number);
+      const at = item.finished == null ? new Date(y, m - 1, d, 12) : new Date(item.finished);
+      at.setFullYear(y, m - 1, d);
+      item.finished = at.getTime();
+    }
     closeDialog();
     drawShelf();
   });
@@ -4727,10 +4770,18 @@ const CHAT_TAIL = 8; // how many messages are drawn at once
 const CHAT_MORE = 12; // and how many more at a time
 const CHAT_SLID = 300; // by when the chat has slid in (style.css: --slide, and a little)
 
+/** While the chat that was last added to is being fetched, the asterisk ticks in the middle of
+    the panel (if fetching takes long enough to be noticed: style.css). */
+function chatWaiting(on) {
+  $('chat-thread').querySelector(':scope > .tick')?.remove();
+  if (on) $('chat-thread').append(tick('wait'));
+}
+
 /** Shows a chat that is kept: everything said in it, at its end. */
 async function showChat(id) {
   const mine = talk;
   const kept = await window.api.chats.read(id);
+  if (talk === mine && !kept) chatWaiting(false);
   if (!kept || talk !== mine || mine.asking) return;
   mine.chat = kept.chat.id;
   mine.title = kept.chat.title;
@@ -4788,6 +4839,7 @@ async function openChat() {
   closePicker();
   const mine = (talk = { item: open, chat: null, title: '', asking: null, answer: null, quote: '' });
   $('chat-thread').replaceChildren();
+  chatWaiting(true);
   $('chat-field').value = '';
   setQuote('');
   drawChat();
@@ -4837,6 +4889,7 @@ function askChat(asked) {
   const quote = talk.quote;
   talk.asking = id;
   talk.answer = awaited();
+  chatWaiting(false); // (asked before the chat last added to had come: it is not waited for)
   $('chat-thread').querySelector('.chat-starts')?.remove();
   $('chat-thread').append(saying({ role: 'user', text, quote }), talk.answer.node);
   if (asked === undefined) field.value = '';

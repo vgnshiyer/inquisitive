@@ -9,7 +9,7 @@
 3 gone to section	3
 4 cleaned	"{\"html\":\"<p>Before  and  and a bad link and a span after. </p>\\n\",\"pwned\":null,\"imgs\":0,\"scripts\":0,\"handlers\":0}"
 ~5 as it came
-5 drawn	"{\"viewBox\":\"0 0 600 220\",\"width\":null,\"size\":[288,106],\"column\":310,\"shapes\":\"rect rect text text path text text\",\"bad\":0,\"onload\":false,\"pwned\":null,\"before\":\"Here is how the two stand to each other.\",\"after\":\"The fox does all the work.\",\"ink\":\"rgb(64, 51, 42)\"}"
+5 drawn	"{\"viewBox\":\"0 0 600 220\",\"width\":null,\"size\":[288,106],\"column\":310,\"shapes\":\"rect rect text text path text text\",\"bad\":0,\"onload\":false,\"pwned\":null,\"before\":\"Here is how the two stand to each other.\",\"after\":\"The fox does all the work.\",\"ink\":\"rgb(31, 31, 33)\"}"
 ~6 as it came
 6 over the answer	["chat-answer","Looked at the contents · Read Chapter 2 · Searched for “lazy dog” · and 2 more"]
 6 kept	"[\"Looked at the contents\",\"Read Chapter 2\",\"Searched for “lazy dog”\",\"Looked at your page\",\"Looked at your highlights\"]"
