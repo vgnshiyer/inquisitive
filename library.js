@@ -7,6 +7,8 @@
 //   <library>/PDFs/…         the PDFs, likewise
 //   <library>/Articles/…     the articles saved from the web: a folder each, holding the
 //                            cleaned page (article.html) and its pictures
+//   <library>/Covers/…       a small picture of each book's cover and each PDF's first page,
+//                            made from the file itself
 //
 // The folder is ~/Documents/Inquisitive, or wherever INQUISITIVE_LIBRARY says. A test run
 // (INQUISITIVE_HEADLESS) keeps its own, apart from the real one.
@@ -175,6 +177,22 @@ function keepHighlights(file, title, list) {
   fs.renameSync(to + '.writing', to);
 }
 
+// ---------- covers ----------
+// A book's cover, or a PDF's first page, small: Covers/<the item's file name>.jpg. The window
+// makes it from the file itself (renderer/app.js) and it is kept here, so it is made once.
+
+const cover = (file) => within(path.join('Covers', path.basename(within(file)) + '.jpg'));
+
+/** Keeps an item's cover: a JPEG, and a small one. Written to one side first, then into place. */
+function keepCover(file, bytes) {
+  const picture = Buffer.from(bytes ?? []);
+  if (picture.length < 4 || picture.length > 2e6 || picture[0] !== 0xff || picture[1] !== 0xd8) throw new Error('not a cover');
+  const to = cover(file);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to + '.writing', picture);
+  fs.renameSync(to + '.writing', to);
+}
+
 // ---------- inside a book ----------
 // An EPUB is a zip. This reads one: the list of what is in it from the directory at its end,
 // then any file in it on request. (Zips of more than 4GB, which use another form, are not read.)
@@ -231,7 +249,8 @@ const sizes = (file) => Object.fromEntries([...unzip(file).entries].map(([name, 
 
 const KINDS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
 
-// A book's pictures are fetched by address: book://b/<the book's file>/<the picture's path>.
+// A book's pictures are fetched by address: book://b/<the book's file>/<the picture's path>;
+// and an item's cover: book://c/<the item's file>.
 protocol.registerSchemesAsPrivileged([{ scheme: 'book', privileges: { standard: true, secure: true } }]);
 
 // ---------- adding ----------
@@ -395,6 +414,8 @@ function listen() {
   ipcMain.handle('library:text', (event, file, name) => inside(file, name).toString('utf8').replace(/^﻿/, ''));
   ipcMain.handle('library:sizes', (event, file) => sizes(file));
   ipcMain.handle('library:bytes', (event, file) => fs.readFileSync(within(file))); // a whole file, for a PDF
+  ipcMain.handle('library:picture', (event, file, name) => inside(file, name)); // one file inside a book, as bytes
+  ipcMain.handle('library:keep-cover', (event, file, bytes) => keepCover(file, bytes));
   // An article: the page at an address, and then the article found in it, saved. What goes
   // wrong is told in the answer, not thrown: { error }.
   ipcMain.handle('library:page', (event, address) => page(address).catch((error) => ({ error: error.message })));
@@ -413,6 +434,7 @@ function listen() {
       if (headless) fs.rmSync(gone, { recursive: true, force: true });
       else if (fs.existsSync(gone)) await shell.trashItem(gone).catch(() => {});
     }
+    fs.rmSync(cover(file), { force: true }); // (made from the file, so not worth the Trash)
   });
   ipcMain.handle('library:highlights', (event, file) => highlights(file));
   ipcMain.handle('library:keep-highlights', (event, file, title, list) => keepHighlights(file, title, list));
@@ -424,7 +446,9 @@ function listen() {
 
   protocol.handle('book', (request) => {
     try {
-      const [file, ...rest] = new URL(request.url).pathname.slice(1).split('/').map(decodeURIComponent);
+      const address = new URL(request.url);
+      if (address.hostname === 'c') return new Response(fs.readFileSync(cover(decodeURIComponent(address.pathname.slice(1)))), { headers: { 'content-type': 'image/jpeg' } });
+      const [file, ...rest] = address.pathname.slice(1).split('/').map(decodeURIComponent);
       const name = rest.join('/');
       return new Response(inside(file, name), { headers: { 'content-type': KINDS[path.extname(name).slice(1).toLowerCase()] ?? 'application/octet-stream' } });
     } catch {

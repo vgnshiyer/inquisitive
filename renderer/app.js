@@ -671,8 +671,16 @@ function card(item, dated, slab) {
   // too, after the day, as the same card says it everywhere else).
   const state = !item.progress ? 'New' : item.progress >= 1 ? 'Finished' : '';
   if (dated) foot.append(on);
-  foot.append(state ? el('span', 'card-state', state) : ring(item));
-  made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
+  const place = state ? el('span', 'card-state', state) : ring(item);
+  foot.append(place);
+  // (In a grid the name and the kind are on the book's face, a cover made for it, which the
+  // cover its file has takes the place of.)
+  if (slab) {
+    const face = el('span', 'card-face');
+    face.append(name, head);
+    made.append(face, shelf, ...(dated ? [] : [on]), foot);
+    covered(made, item);
+  } else made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
   wire(made, item);
   return made;
 }
@@ -754,9 +762,37 @@ function cardMenu(item) {
     ...collections.map((c) => ({ name: c.name, hue: c.hue, tick: item.collection === c.id, run: change(() => (item.collection = c.id)) })),
     { name: 'No collection', hue: null, tick: !collections.some((c) => c.id === item.collection), run: change(() => delete item.collection) },
     null,
-    // Taken out of the library, a book's file goes to the Trash.
-    { name: 'Remove from library', icon: 'bin', danger: true, run: change(() => ((items = items.filter((other) => other !== item)), item.file && window.api.library.discard(item.file))) },
+    // Taken out of the library, a book's file goes to the Trash: so it is asked about first.
+    { name: 'Remove from library', icon: 'bin', danger: true, run: () => openRemoval(item) },
   ];
+}
+
+/** Asks whether an item is to be taken out of the library, and takes it out on a yes: its
+    file goes to the Trash with its highlights, and what was asked about it is deleted. */
+function openRemoval(item) {
+  const form = el('form', 'modal removal');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-labelledby', 'removal-title');
+  const heading = el('h2', 'modal-title', 'Remove from library?');
+  heading.id = 'removal-title';
+  const head = el('div', 'modal-head');
+  head.append(heading);
+  const cancel = el('button', 'set-button', 'Cancel');
+  cancel.type = 'button';
+  cancel.addEventListener('click', closeDialog);
+  const foot = el('div', 'filing-foot');
+  foot.append(cancel, el('button', 'set-button removal-go', 'Remove'));
+  form.append(head, el('p', 'modal-line', `“${item.title}” and its highlights go to the Trash. Chats about it are deleted.`), foot);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    closeDialog();
+    items = items.filter((other) => other !== item);
+    if (item.file) window.api.library.discard(item.file);
+    drawShelf();
+  });
+  openDialog(form);
+  cancel.focus(); // (Return keeps it: removing takes a press of its own)
 }
 
 /** Items, as cards: one under another as the lines of a list, or (`deck`) side by side as a
@@ -816,6 +852,7 @@ function leadTile(item) {
   foot.append(el('span', 'lead-go', 'Resume'), ring(item));
   made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), foot);
   wire(made, item);
+  tinted(made, item);
   return made;
 }
 
@@ -878,6 +915,142 @@ function home() {
   const page = el('div', 'tiles-page');
   page.append(made, rest);
   return [page];
+}
+
+// ---------- covers ----------
+// A card in a grid is its book's cover, and Home's largest tile shows the cover and takes its colour. A
+// PDF's cover is its first page. Each is made once from the file itself, the first time its
+// card or that tile is drawn, and kept in the library (Covers/, library.js); the item is told
+// what came of it (`cover`): the cover's colour ('#1c2541'); 'plain' for a cover with no
+// colour to speak of, a page of words; 'none' where the book has no cover. What has none (an
+// article never has) keeps the cover made for it: its name on its collection's colour.
+
+const COVER_HEIGHT = 640; // how tall a kept cover is, in pixels: a little over twice as tall as it is shown
+const covering = []; // the items whose covers are yet to be made: one at a time
+const coverTried = new Set(); // those asked for in this run, so that none is asked for twice
+let coverBusy = false;
+
+/** Gives a card in a grid its item's cover, and asks for the cover to be made if it has not
+    been yet (the card is given it when it has). */
+function covered(made, item) {
+  if (item.cover === undefined) return void wantCover(item);
+  if (item.cover === 'none' || !item.file || made.querySelector('.card-cover')) return;
+  const picture = el('img', 'card-cover');
+  picture.alt = '';
+  picture.draggable = false;
+  picture.src = 'book://c/' + encodeURIComponent(item.file);
+  // A cover that is no longer where it was kept is made again, and the card shown as it
+  // would be without one until then.
+  picture.addEventListener('error', () => {
+    picture.remove();
+    made.classList.remove('covered', 'bound');
+    made.removeAttribute('aria-label');
+    delete item.cover;
+    wantCover(item);
+  });
+  made.querySelector('.card-face').prepend(picture);
+  made.classList.add('covered');
+  made.classList.toggle('bound', item.kind === 'book'); // (a book has a spine, and a PDF's first page none)
+  made.setAttribute('aria-label', [item.title, item.author].filter(Boolean).join(', ')); // (the cover says it to the eye only)
+}
+
+/** Gives Home's largest tile its item's cover, standing at its right, and the cover's colour
+    where it has one (and asks for the cover to be made if it has not been yet). */
+function tinted(made, item) {
+  if (item.cover === undefined) return void wantCover(item);
+  if (item.cover === 'none' || !item.file || made.querySelector('.lead-cover')) return;
+  const picture = el('img', 'lead-cover');
+  picture.alt = '';
+  picture.draggable = false;
+  picture.src = 'book://c/' + encodeURIComponent(item.file);
+  picture.addEventListener('error', () => {
+    picture.remove();
+    made.classList.remove('pictured', 'tinted', 'bound');
+    delete item.cover;
+    wantCover(item);
+  });
+  made.append(picture);
+  made.classList.add('pictured');
+  made.classList.toggle('bound', item.kind === 'book');
+  if (!/^#[0-9a-f]{6}$/.test(item.cover)) return;
+  made.style.setProperty('--cover', item.cover);
+  made.classList.add('tinted');
+}
+
+function wantCover(item) {
+  if (SAMPLING || !item.file || item.kind === 'article' || coverTried.has(item)) return;
+  coverTried.add(item);
+  covering.push(item);
+  if (!coverBusy) makeCovers();
+}
+
+async function makeCovers() {
+  coverBusy = true;
+  for (let item; (item = covering.shift()); ) {
+    if (!items.includes(item)) continue; // taken out of the library meanwhile
+    try {
+      item.cover = await makeCover(item);
+    } catch {
+      continue; // (could not be read this time: asked for again in another run)
+    }
+    save();
+    for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
+    for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
+  }
+  coverBusy = false;
+}
+
+/** Makes an item's cover and has it kept; gives what the item is told of it. */
+async function makeCover(item) {
+  let from; // the cover as the file has it: something a canvas can draw
+  if (item.kind === 'pdf') from = await Pdf.cover(item, COVER_HEIGHT);
+  else {
+    const found = await Book.cover(item);
+    if (!found) return 'none';
+    from = await createImageBitmap(new Blob([await window.api.library.picture(item.file, found.path)], { type: found.kind }));
+  }
+  if (!from.width || !from.height) return 'none';
+  const height = Math.min(COVER_HEIGHT, from.height);
+  const small = new OffscreenCanvas(Math.max(1, Math.round((from.width * height) / from.height)), height);
+  const pen = small.getContext('2d');
+  pen.fillStyle = '#fff'; // (under a picture that is clear in places)
+  pen.fillRect(0, 0, small.width, small.height);
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(from, 0, 0, small.width, small.height);
+  from.close?.();
+  const kept = await small.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+  await window.api.library.keepCover(item.file, new Uint8Array(await kept.arrayBuffer()));
+  return coverColour(small);
+}
+
+/** The colour of a cover: the one there is most of. Its coloured parts are sorted by hue,
+    twelve ways round the wheel, each counted by how much colour is in it, so that white and
+    black and grey (paper, lettering) count for nothing; the colour is what the fullest of the
+    twelve comes to. A cover with next to no colour in it has none: 'plain'. */
+function coverColour(picture) {
+  const few = new OffscreenCanvas(24, 36);
+  const pen = few.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(picture, 0, 0, few.width, few.height);
+  const { data } = pen.getImageData(0, 0, few.width, few.height);
+  const wheel = Array.from({ length: 12 }, () => [0, 0, 0, 0, 0]); // red, green, blue, how many, how much colour
+  let colour = 0;
+  for (let at = 0; at < data.length; at += 4) {
+    const [red, green, blue] = [data[at], data[at + 1], data[at + 2]];
+    const most = Math.max(red, green, blue);
+    const chroma = (most - Math.min(red, green, blue)) / 255;
+    colour += chroma;
+    if (chroma < 0.08) continue;
+    const turn = most === red ? ((green - blue) / (chroma * 255) + 6) % 6 : most === green ? (blue - red) / (chroma * 255) + 2 : (red - green) / (chroma * 255) + 4;
+    const part = wheel[Math.floor(turn * 2) % 12];
+    part[0] += red;
+    part[1] += green;
+    part[2] += blue;
+    part[3]++;
+    part[4] += chroma;
+  }
+  if (colour / (data.length / 4) < 0.05) return 'plain';
+  const fullest = wheel.reduce((a, b) => (b[4] > a[4] ? b : a));
+  return '#' + fullest.slice(0, 3).map((sum) => Math.round(sum / fullest[3]).toString(16).padStart(2, '0')).join('');
 }
 
 // ---------- one of your highlights, on Home ----------

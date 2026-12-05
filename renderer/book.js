@@ -104,6 +104,23 @@ const Book = (() => {
     return { title: words(all(pack, 'title')[0]), author: all(pack, 'creator').map(words).filter(Boolean).join(', '), sections, toc, aside };
   }
 
+  /** Where a book keeps the picture on its cover, and what kind of picture it is: the one
+      it marks as its cover (in the newer way, or the older), or failing that one that is
+      called a cover. Nothing, if it has none. */
+  async function cover(item) {
+    const text = (path) => window.api.library.text(item.file, path);
+    const root = all(parse(await text('META-INF/container.xml')), 'rootfile')[0].getAttribute('full-path');
+    const pack = parse(await text(root));
+    const entries = all(pack, 'item');
+    const pictured = (entry) => /^image\/(jpeg|png|gif|webp|avif)$/.test(entry.getAttribute('media-type') ?? '');
+    const named = all(pack, 'meta').find((meta) => meta.getAttribute('name') === 'cover')?.getAttribute('content');
+    const found =
+      entries.find((entry) => pictured(entry) && /\bcover-image\b/.test(entry.getAttribute('properties') ?? '')) ??
+      entries.find((entry) => pictured(entry) && named && entry.getAttribute('id') === named) ??
+      entries.find((entry) => pictured(entry) && /cover/i.test(entry.getAttribute('id') + ' ' + entry.getAttribute('href')));
+    return found ? { path: follow(root, found.getAttribute('href')).path, kind: found.getAttribute('media-type') } : null;
+  }
+
   // What a book's page may not bring with it: anything that runs, frames another page, or
   // takes input. (The window's own rules forbid scripts as well.) Its styling is taken out
   // here and let back in part, below.
@@ -285,5 +302,5 @@ const Book = (() => {
   /** One section of a book, ready for the page. */
   const section = (item, book, index) => piece(item, book.sections[index].path);
 
-  return { open, section, piece, text, tame, BANNED };
+  return { open, cover, section, piece, text, tame, BANNED };
 })();

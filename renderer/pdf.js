@@ -12,14 +12,19 @@ pdfjs.GlobalWorkerOptions.workerSrc = home + 'build/pdf.worker.mjs';
 // itself PDF.js starts a new one for each, which makes each slow to open.)
 let worker = null;
 
+/** Begins reading an item's PDF. */
+async function reading(item) {
+  const data = await window.api.library.bytes(item.file);
+  worker ??= new pdfjs.PDFWorker();
+  return pdfjs.getDocument({ data, worker, cMapUrl: home + 'cmaps/', standardFontDataUrl: home + 'standard_fonts/', wasmUrl: home + 'wasm/', iccUrl: home + 'iccs/', isEvalSupported: false });
+}
+
 window.Pdf = {
   /** Opens a PDF: how many pages it has, the shape of each (width over height), its title
       and author if it gives them, and its outline as contents (each a title, the
       page it leads to, counted from 0, and how deep it is nested). */
   async open(item) {
-    const data = await window.api.library.bytes(item.file);
-    worker ??= new pdfjs.PDFWorker();
-    const task = pdfjs.getDocument({ data, worker, cMapUrl: home + 'cmaps/', standardFontDataUrl: home + 'standard_fonts/', wasmUrl: home + 'wasm/', iccUrl: home + 'iccs/', isEvalSupported: false });
+    const task = await reading(item);
     const doc = await task.promise;
     // The shape of every page, so each sheet is right from the start. A very long PDF's are
     // taken to be the shape of its first, and put right as each is drawn.
@@ -103,6 +108,23 @@ window.Pdf = {
   async text(doc, number) {
     const { items } = await (await doc.getPage(number)).getTextContent({ disableNormalization: true });
     return items.map((item) => item.str + (item.hasEOL ? '\n' : '')).join('');
+  },
+
+  /** A PDF's first page, drawn this many pixels tall, on a canvas: what stands for its cover. */
+  async cover(item, height) {
+    const task = await reading(item);
+    try {
+      const page = await (await task.promise).getPage(1);
+      const flat = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: height / flat.height });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+      return canvas;
+    } finally {
+      task.destroy();
+    }
   },
 
   /** Puts a PDF away. */
