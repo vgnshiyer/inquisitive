@@ -10,13 +10,13 @@ articles in one place, opens them in a quiet reader, and lets you ask a model ab
 you are reading, using a subscription or key you already have.
 
 <p align="center">
-  <img src="docs/home-light.png" alt="Home in Inquisitive: what to carry on with, one of your highlights, and what was added lately, with the collections in the sidebar" width="860">
+  <img src="docs/home-light.png" alt="Home in Inquisitive: the book to carry on with beside its cover, this week's reading time, one of your highlights, and what was added lately, with the collections in the sidebar" width="860">
 </p>
 
 ## What it does
 
 - **A library of your own.** Add EPUBs and PDFs, or save an article from its web address.
-  See it as a list or as a grid of cards. Everything is kept as plain files in a folder
+  See it as a list or as a grid of covers. Everything is kept as plain files in a folder
   you can move (`~/Documents/Inquisitive` unless you choose another in Settings).
 - **A reader.** Books and articles read as pages or as one scrolling column; PDFs scroll.
   Contents, find, footnotes that pop up beside the text, links inside PDFs, and six
@@ -32,7 +32,7 @@ you are reading, using a subscription or key you already have.
   through your highlights. Chats are kept per book.
 
 <p align="center">
-  <img src="docs/library-light.png" alt="The Library in Inquisitive as a grid: a card for each book, PDF and article, tinted with its collection's colour, with a ring showing how far you have read" width="860">
+  <img src="docs/library-light.png" alt="The Library in Inquisitive as a grid, showing books only: the cover of each book, and under it a ring showing how far you have read" width="860">
 </p>
 
 ## The model is yours
