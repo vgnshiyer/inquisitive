@@ -122,6 +122,9 @@ ipcMain.on('settings:appearance', (event, look) => {
 // Whether a newer version is out. GitHub is asked which release is the latest, once a day at
 // most, and what it said is kept; the question carries nothing of you or of your library. A
 // test run asks nobody: it is told the answer (INQUISITIVE_LATEST), or there is none.
+// (It is the releases page that is asked, which sends whoever asks for the latest on to the
+// page of its tag; GitHub's API answers an address only sixty times an hour, and an office
+// shares one.)
 const RELEASES = 'https://github.com/vgnshiyer/inquisitive/releases';
 const DAY = 24 * 60 * 60 * 1000;
 /** Whether one version comes before another: '0.2.3' before '0.2.10'. */
@@ -130,16 +133,23 @@ function older(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
   return false;
 }
+/** Where GitHub sends whoever asks for the latest release: the page of its tag. */
+const tagged = () => new Promise((done, failed) => {
+  const request = net.request({ url: RELEASES + '/latest', method: 'HEAD', redirect: 'manual' });
+  const late = setTimeout(() => (failed(new Error('no answer')), request.abort()), 20000);
+  request.on('redirect', (status, method, url) => (clearTimeout(late), done(url), request.abort()));
+  request.on('response', () => (clearTimeout(late), failed(new Error('no release'))));
+  request.on('error', (error) => (clearTimeout(late), failed(error)));
+  request.end();
+});
 /** The latest release's version ('0.2.4'), or '' where nobody has said. */
 async function latest() {
   if (headless || process.env.INQUISITIVE_LIBRARY) return process.env.INQUISITIVE_LATEST || '';
   const { release } = kept();
   if (release && Math.abs(Date.now() - release.asked) < DAY) return release.version;
   try {
-    const answer = await net.fetch('https://api.github.com/repos/vgnshiyer/inquisitive/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
-    if (!answer.ok) throw new Error(String(answer.status));
-    const version = String((await answer.json()).tag_name ?? '').replace(/^v/, '');
-    if (!/^\d+(\.\d+){1,3}$/.test(version)) throw new Error('not a version');
+    const version = ((await tagged()).match(/\/releases\/tag\/v?(\d+(?:\.\d+){1,3})$/) ?? [])[1];
+    if (!version) throw new Error('not a version');
     fs.writeFileSync(KEPT, JSON.stringify({ ...kept(), release: { version, asked: Date.now() } }, null, 2));
     return version;
   } catch {
