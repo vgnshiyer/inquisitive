@@ -167,7 +167,9 @@ function reason(output, done, tool) {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-  const last = (lines.pop() || '').replace(/^error:\s*/i, '');
+  // (A warning, or a tagged note such as "[claude-code:unrecognized_model] {…}", is not why it stopped, unless it is all it said.)
+  const said = lines.filter((line) => !/^\[[\w-]+:[\w-]+\]/.test(line) && !/^warning:/i.test(line));
+  const last = ((said.length ? said : lines).pop() || '').replace(/^error:\s*/i, '');
   return last ? last.slice(0, 400) : `${tool} stopped without a reply.`;
 }
 
@@ -182,6 +184,13 @@ async function claudeSignedIn(file) {
   } catch {
     return code === 0;
   }
+}
+
+/** Whether version `a` comes before version `b`, each a row of numbers with dots between. */
+function before(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map((n) => parseInt(n, 10) || 0));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
 }
 
 /** Claude Code has no command that lists its models, but it keeps the catalogue behind its
@@ -199,7 +208,8 @@ function claudeModels() {
       .sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0];
     const config = [JSON.parse(fs.readFileSync(newest, 'utf8')).document.surfaces.cc.model_selector_config].flat()[0];
     // The current models only, as Claude Code's own menu shows them; older ones sit in its overflow.
-    const named = config.models.filter((m) => m.id && m.name);
+    // (And only those this Mac's Claude Code is new enough for, as its menu has it too.)
+    const named = config.models.filter((m) => m.id && m.name && !(seen?.version && m.min_claude_code_version && before(seen.version, String(m.min_claude_code_version))));
     const current = named.filter((m) => m.section === 'main');
     const list = (current.length ? current : named).map((m) => ({ id: String(m.id), name: `Claude ${m.name}`, levels: m.thinking?.type === 'effort' ? (m.thinking.effort_options || []).map((o) => String(o.id)) : [] }));
     if (list.length) return { list, usual: config.provider_alias_targets?.opus?.default };
@@ -282,14 +292,27 @@ async function askClaude({ system, messages, model, effort, tools = [] }, { onTe
     }
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error(reason(errors || error.message, { timedOut }, CLAUDE.tool));
+    // (Claude Code ends this way after a reply that is an error too: then the reply says why.)
+    throw new Error(refused(model, result, errors) || reason(told(result) || errors || error.message, { timedOut }, CLAUDE.tool));
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', off);
   }
   if (result?.subtype === 'success' && !result.is_error && typeof result.result === 'string' && result.result.trim()) return result.result.trim();
   if (result?.subtype === 'error_max_turns') throw new Error('Claude went on looking through it without settling on an answer.');
-  throw new Error(reason(String(result?.result || (result?.errors ?? []).join('\n') || errors), { timedOut }, CLAUDE.tool));
+  throw new Error(refused(model, result, errors) || reason(told(result) || errors, { timedOut }, CLAUDE.tool));
+}
+
+/** What a result that is no answer says went wrong: its own words, or the errors listed with it. */
+const told = (result) => [result?.result, ...(Array.isArray(result?.errors) ? result.errors : [])].filter((one) => typeof one === 'string' && one.trim()).join('\n');
+
+/** Claude Code would not take the model it was asked for (it does not know it, or the account
+    may not use it): said so that something can be done about it. Nothing, if that is not
+    what happened, or no model was named. */
+function refused(model, result, errors) {
+  if (!model) return '';
+  const unknown = /issue with the selected model/i.test(told(result)) || (!told(result) && /^\[[\w-]+:unrecognized_model\]/m.test(String(errors)));
+  return unknown ? `${CLAUDE.tool} cannot use this model on this Mac. Choose another in Settings, or update ${CLAUDE.tool}.` : '';
 }
 
 /** Looks on this Mac for Claude Code: whether it is installed, its version, and whether it
@@ -724,9 +747,11 @@ function listen() {
   });
   ipcMain.handle('connections:sign-in', (event, key) => cancellable(key, (signal) => signIn({ signal })));
   // Claude is held once it has answered. The model in use stays the model in use: a
-  // connection added beside it does not take over.
+  // connection added beside it does not take over. (The check names no model: Claude Code
+  // answers with its own choice; one named here may be one that this Mac's Claude Code is
+  // too old for, or that the account may not use.)
   ipcMain.handle('connections:connect', async (event, key) => {
-    const result = await cancellable(key, (signal) => proves((how) => askClaude({ system: CHECK.system, messages: CHECK.messages, model: claudeOffered().find((m) => m.usual)?.id }, { ...how, signal }), signal));
+    const result = await cancellable(key, (signal) => proves((how) => askClaude({ system: CHECK.system, messages: CHECK.messages }, { ...how, signal }), signal));
     if (result.ok) keep({ ...kept(), claude: true, off: kept().off.filter((id) => id !== CLAUDE.id) }); // (connected again, it is switched on)
     return result;
   });
