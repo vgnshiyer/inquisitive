@@ -20,6 +20,19 @@ contextBridge.exposeInMainWorld('api', {
     move: (into) => ipcRenderer.invoke('settings:move', into),
   },
 
+  // A newer version of the app: whether there is one, and where it and its notes are.
+  update: {
+    /** The newer version's number ('0.2.4'), or '' when this is the latest (or nobody could be asked). */
+    newer: () => ipcRenderer.invoke('update:newer'),
+    /** Open the page the latest release is downloaded from, in the browser. */
+    get: () => ipcRenderer.send('update:get'),
+    /** Open the page of every release and what changed in each, in the browser. */
+    notes: () => ipcRenderer.send('update:notes'),
+  },
+
+  /** Open the page feedback is written on, in the browser. */
+  feedback: () => ipcRenderer.send('feedback'),
+
   // The assistant (assistant.js): signing in with ChatGPT, and asking it things.
   assistant: {
     /** How things stand: { signedIn, way ('plan' or 'codex'), email, name, waiting }. */

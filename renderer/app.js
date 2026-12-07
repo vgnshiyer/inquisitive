@@ -6096,7 +6096,10 @@ function settings() {
   // The page's foot: the app's name as its logo has it, asterisk and all, and the version
   // beside it.
   const foot = el('p', 'set-foot');
-  foot.append('inquisitive', el('span', 'star', '*'), el('span', 'version', about?.version ?? ''));
+  const news = el('button', 'set-news', 'What\u2019s new');
+  news.type = 'button';
+  news.addEventListener('click', () => window.api.update.notes());
+  foot.append('inquisitive', el('span', 'star', '*'), el('span', 'version', about?.version ?? ''), news);
 
   const page = el('div', 'settings');
   page.append(
@@ -6138,6 +6141,24 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tab.
 for (const button of document.querySelectorAll('#rail [data-tab]')) {
   button.addEventListener('click', () => choose(button.dataset.tab));
 }
+
+// A newer version: asked after when the window opens and a few times a day while it stays
+// open (the main process asks GitHub once a day at most). When there is one, a row over
+// Settings says so, and opens the page to get it from.
+async function offerUpdate() {
+  const version = await window.api.update.newer().catch(() => '');
+  const row = $('rail-update');
+  if (!version === row.hidden) return;
+  row.hidden = !version;
+  if (!version) return;
+  row.setAttribute('aria-label', `Update to ${version}`);
+  row.querySelector('.tab-name').textContent = `Update to ${version}`;
+  drawRail(); // (slim, its name is its tip, as a tab's is)
+}
+$('rail-update').addEventListener('click', () => window.api.update.get());
+$('rail-feedback').addEventListener('click', () => window.api.feedback());
+offerUpdate();
+setInterval(offerUpdate, 6 * 60 * 60 * 1000);
 
 $('rail-fold').addEventListener('click', () => {
   shelvesFolded = !shelvesFolded;

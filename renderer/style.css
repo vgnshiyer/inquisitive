@@ -758,6 +758,48 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   margin-top: auto;
 }
 
+/* A newer version is out: a row over Settings, in ink where the tabs are quieter, with a dot
+   at its icon's corner in the selection's blue (the one colour here that is not paper's or
+   ink's), so that it is seen in the slim rail too. Under it, always, the row that feedback
+   is sent from. Whichever of the two is first stands at the foot, with Settings under them. */
+#rail-update {
+  position: relative;
+  color: var(--ink);
+}
+
+#rail-update,
+#rail-feedback {
+  margin-top: auto;
+}
+
+#rail-update:not([hidden]) + #rail-feedback,
+#rail-feedback + .tab.foot {
+  margin-top: 0;
+}
+
+#rail-feedback .icon {
+  mask-image: url(icons/chat-round-like-linear.svg);
+}
+
+#rail-update[hidden] {
+  display: none;
+}
+
+#rail-update .icon {
+  mask-image: url(icons/download-minimalistic-linear.svg);
+}
+
+#rail-update::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 25px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(from var(--select) r g b / 1);
+}
+
 /* Over the tabs: the app's mark, in a row as tall as a tab and set a little apart from them.
    Slim, it is the asterisk of its name, where a tab's icon would be; wide, the name as its
    logo has it (opening.css), its left edge on the icons' own. The asterisk is one letter in
@@ -2636,10 +2678,9 @@ body[data-view='collections'] .card-shelf {
   white-space: pre-line;
 }
 
-/* Settings: a page as wide as any other, in parts, each under its name and a rule as a
-   shelf is. A part's rows stand in two columns where there is room, as cards do. Each row is
-   a name, with a line more about it where that helps, and its control at the right: the text
-   panel's own strips and dots. */
+/* Settings: a page as wide as any other, in one column of parts, each under its name and a
+   rule as a shelf is. Each row is a name, with a line more about it where that helps, and
+   its control at the right: the text panel's own strips and dots. */
 .set {
   margin: 0 0 40px;
 }
@@ -2669,13 +2710,11 @@ body[data-view='collections'] .card-shelf {
 
 .set-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  column-gap: 72px;
 }
 
-/* The name and the control share a line, so that across the two columns they stand level;
-   what more there is to say goes under the name. */
+/* The name and the control share a line; what more there is to say goes under the name. */
 .set-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -3167,6 +3206,25 @@ body[data-view='collections'] .card-shelf {
   font: 400 12px / 1 var(--font-mono);
   font-variation-settings: normal;
   letter-spacing: 0;
+}
+
+/* Beside the version: where every release and what changed in it is listed. */
+.set-news {
+  margin-left: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 400 calc(var(--text-size) - 1px) / 1 var(--font);
+  font-variation-settings: normal;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  transition: color 0.12s ease;
+}
+
+.set-news:hover {
+  color: var(--ink);
 }
 
 /* The text panel: a menu's surface, holding rows of choices in place of a list. Each row is

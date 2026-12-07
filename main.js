@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, screen, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -119,6 +119,44 @@ ipcMain.on('settings:appearance', (event, look) => {
     // not kept: it holds for this run
   }
 });
+// Whether a newer version is out. GitHub is asked which release is the latest, once a day at
+// most, and what it said is kept; the question carries nothing of you or of your library. A
+// test run asks nobody: it is told the answer (INQUISITIVE_LATEST), or there is none.
+const RELEASES = 'https://github.com/vgnshiyer/inquisitive/releases';
+const DAY = 24 * 60 * 60 * 1000;
+/** Whether one version comes before another: '0.2.3' before '0.2.10'. */
+function older(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map((n) => parseInt(n, 10) || 0));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
+}
+/** The latest release's version ('0.2.4'), or '' where nobody has said. */
+async function latest() {
+  if (headless || process.env.INQUISITIVE_LIBRARY) return process.env.INQUISITIVE_LATEST || '';
+  const { release } = kept();
+  if (release && Math.abs(Date.now() - release.asked) < DAY) return release.version;
+  try {
+    const answer = await net.fetch('https://api.github.com/repos/vgnshiyer/inquisitive/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+    if (!answer.ok) throw new Error(String(answer.status));
+    const version = String((await answer.json()).tag_name ?? '').replace(/^v/, '');
+    if (!/^\d+(\.\d+){1,3}$/.test(version)) throw new Error('not a version');
+    fs.writeFileSync(KEPT, JSON.stringify({ ...kept(), release: { version, asked: Date.now() } }, null, 2));
+    return version;
+  } catch {
+    return release?.version ?? ''; // not reached, or not kept: what was last heard holds, and it is asked again next time
+  }
+}
+ipcMain.handle('update:newer', async () => {
+  const version = await latest();
+  return version && older(app.getVersion(), version) ? version : '';
+});
+// The page the latest release is downloaded from, and the page of every release with what
+// changed in each, opened in the browser.
+ipcMain.on('update:get', () => !headless && shell.openExternal(RELEASES + '/latest'));
+ipcMain.on('update:notes', () => !headless && shell.openExternal(RELEASES));
+// Feedback: a new issue on the app's page at GitHub, with the app's version written in it.
+ipcMain.on('feedback', () => !headless && shell.openExternal(`https://github.com/vgnshiyer/inquisitive/issues/new?body=${encodeURIComponent(`\n\nInquisitive ${app.getVersion()}`)}`));
+
 // The library, moved into a folder you choose (a test run off-screen is told which). Where it
 // went is kept, to be found there next time. Gives where it now is, or why it did not move.
 ipcMain.handle('settings:move', async (event, into) => {
