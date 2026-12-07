@@ -26,13 +26,27 @@ app="dist/Inquisitive-darwin-arm64/Inquisitive.app"
 image="dist/Inquisitive-$version-arm64.dmg"
 
 # Sends a file to Apple and waits for the answer; anything but "Accepted" stops the release,
-# with what Apple said of it.
+# with what Apple said of it. A connection that drops does not: the file is sent again (three
+# times at most), and once Apple has it, the answer is asked for again until it comes.
 notarize() {
-  sent="$(xcrun notarytool submit "$1" --keychain-profile "$profile" --wait 2>&1)" || { echo "$sent" >&2; exit 1; }
-  echo "$sent" | tail -4
-  if ! echo "$sent" | grep -q 'status: Accepted'; then
-    id="$(echo "$sent" | awk '/^ *id:/ { print $2; exit }')"
-    [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$profile" >&2
+  id=""
+  for try in 1 2 3; do
+    sent="$(xcrun notarytool submit "$1" --keychain-profile "$profile" 2>&1)" && id="$(echo "$sent" | awk '/^ *id:/ { print $2; exit }')"
+    [ -n "$id" ] && break
+    echo "$sent" | tail -3 >&2
+    [ "$try" = 3 ] || echo "Not sent: sending it again" >&2
+  done
+  [ -n "$id" ] || exit 1
+  heard=""
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    heard="$(xcrun notarytool wait "$id" --keychain-profile "$profile" 2>&1)" && break
+    echo "No answer yet: asking again" >&2
+    heard=""
+    sleep 20
+  done
+  echo "$heard" | tail -3
+  if ! echo "$heard" | grep -q 'status: Accepted'; then
+    xcrun notarytool log "$id" --keychain-profile "$profile" >&2 || true
     exit 1
   fi
 }
