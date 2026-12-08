@@ -47,6 +47,8 @@ const BOOK = 'Books/The Test Book.epub';
 try {
   for (let i = 0; i < 40 && !(await run(`typeof choose === 'function' && document.readyState === 'complete' && items.length > 0`)); i++) await wait(100);
   await scheme('light'); await run(`choose('settings')`); await wait(700);
+  // (Settings looks this Mac over for Claude Code as it opens: the rows are read once it has, however long the first look takes.)
+  for (let i = 0; i < 100 && (await rows()).some((r) => r[2].includes('(Checking…)')); i++) await wait(100);
   // 1. Nothing connected.
   show('1 rows', await rows()); show('1 quick view', (await api(`connections.view(true)`)).providers.map((p) => [p.id, p.connected, p.models.length]));
   await ask('n1', { file: BOOK, text: 'Anyone there?' }); show('1 asking with none', ended(await parts('n1')));
