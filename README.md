@@ -75,7 +75,7 @@ npm test
 
 The tests start the real app off-screen on a small test library and drive it with real
 clicks and typing. No account, key or model is touched: stand-ins answer in their place.
-They need the `sqlite3` program (and `zstd`, on Node before 23.8), take about seven
+They need the `sqlite3` program (and `zstd`, on Node before 23.8), take about eight
 minutes, and run one at a time.
 
 ## Package

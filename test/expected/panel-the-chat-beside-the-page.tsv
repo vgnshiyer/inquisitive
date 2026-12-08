@@ -1,7 +1,7 @@
 1 before	{"reading":[0,0,1180,780],"top":[0,0,1180,44],"tool":[1139,6,1171,38]}
 ~1 slide
 1 opened	{"open":true,"title":"New chat","busy":false,"send":"Ask","field":"","quote":null,"focus":"chat-field"}
-1 layout	{"reading":[0,0,826,780],"top":[0,0,826,44],"chat":[826,0,1180,780],"head":[827,0,1180,44],"form":[839,724,1168,768],"win":"1180x780"}
+1 layout	{"reading":[0,0,826,780],"top":[0,0,826,44],"chat":[826,0,1180,780],"head":[827,0,1180,44],"form":[839,690,1168,768],"win":"1180x780"}
 2 typed	{"open":true,"title":"New chat","busy":false,"send":"Ask","field":"What is this essay about?","quote":null,"focus":"chat-field"}
 ~2 as it came
 2 thread	[["chat-asked",null,"What is this essay about?",null,false],["chat-answer",null,"Hello, world. You said: What is this essay about?\n",null,false]]

@@ -330,8 +330,10 @@ function closeMenu() {
     colour (hue; null for none), a lead (a number before the name), on (it is the current
     choice), tick, danger, or indent (how deep it is nested). `at` is a button to hang the
     menu from, or the point { x, y }
-    to open it at. A long menu is only so tall, and scrolls, opening at the current choice. */
-function openMenu(entries, at, long) {
+    to open it at. A long menu is only so tall, and scrolls, opening at the current choice.
+    Hung from a button it has its right edge on the button's; or, if the button is part of a
+    `frame` (the chat's field), its left edge on the frame's, and it stands clear of the frame. */
+function openMenu(entries, at, long, frame) {
   closeMenu();
   closePanel();
   closeFind();
@@ -375,12 +377,14 @@ function openMenu(entries, at, long) {
   // Under the button, its right edge on the button's; or at the point. Either way, on screen.
   const owner = at instanceof Element ? at : null;
   const box = node.getBoundingClientRect();
-  const from = owner?.getBoundingClientRect();
-  const x = owner ? from.right - box.width : at.x;
-  const y = owner ? from.bottom + 6 : at.y;
+  const from = (frame ?? owner)?.getBoundingClientRect();
+  const x = owner ? (frame ? from.left : from.right - box.width) : at.x;
+  // (A button too low in the window for the menu to fit under it has the menu over it instead.)
+  const over = owner && from.bottom + 6 + box.height > innerHeight - 8 && from.top - 6 - box.height >= 8;
+  const y = over ? from.top - 6 - box.height : owner ? from.bottom + 6 : at.y;
   node.style.left = Math.max(8, Math.min(x, innerWidth - box.width - 8)) + 'px';
   node.style.top = Math.max(8, Math.min(y, innerHeight - box.height - 8)) + 'px';
-  easeIn(node, owner ? '100% 0' : '0 0');
+  easeIn(node, `${owner && !frame ? '100%' : '0'} ${over ? '100%' : '0'}`);
   owner?.setAttribute('aria-expanded', 'true');
   const on = long && node.querySelector('.on');
   if (on) node.scrollTop = on.offsetTop - (node.clientHeight - on.offsetHeight) / 2;
@@ -5117,6 +5121,9 @@ async function openChat() {
   closeFind();
   closeLights();
   closePicker();
+  // (What is known as the app starts leaves out ChatGPT's models, which have to be asked for: so
+  // the first time the chat is opened they are, and the model named under the field is the one in use.)
+  if (!linked || linked.quick) relink().catch(() => {});
   const mine = (talk = { item: open, chat: null, title: '', asking: null, answer: null, quote: '' });
   $('chat-thread').replaceChildren();
   chatWaiting(true);
@@ -5542,14 +5549,43 @@ let linked = null;
 window.api.connections.view(true).then((now) => {
   linked ??= now;
   if (tab.settings && !open) settled?.();
+  drawChatModel();
 });
 
-/** Takes what is now connected, and brings Settings into line with it. */
+/** Takes what is now connected, and brings Settings and the chat into line with it. */
 function relinked(now) {
   linked = now;
   if (tab.settings && !open) settled?.();
+  drawChatModel();
   return now;
 }
+
+/** The connections that are switched on and have models to offer. */
+const offering = () => (linked?.providers ?? []).filter((p) => p.enabled && p.models.length);
+
+/** The models to choose from, in a menu hung from a button: each connection's under its
+    name, the one in use marked. The one chosen is the model in use from then on, everywhere. */
+function pickModel(at, frame) {
+  if (menu?.owner === at) return closeMenu();
+  const entries = [];
+  let heading = null;
+  for (const p of offering()) {
+    if (p.name !== heading) entries.push((heading = p.name)); // (models added from the same place stand under one heading)
+    for (const m of p.models) entries.push({ name: m.name, on: linked.model?.provider === p.id && linked.model.id === m.id, run: () => window.api.connections.model(p.id, m.id).then(relinked) });
+  }
+  openMenu(entries, at, true, frame);
+}
+
+/** In the chat's field, in a row of its own under what is typed: the model in use, which pressed lists
+    the others. With one model, or none, there is nothing to say or choose, and it is not shown;
+    nor is it before what is connected has been asked for in full (ChatGPT's models are not
+    known until then, and the model named could be the wrong one). */
+function drawChatModel() {
+  const button = $('chat-model');
+  button.hidden = !linked?.model || linked.quick || offering().reduce((sum, p) => sum + p.models.length, 0) < 2;
+  button.firstElementChild.textContent = linked?.model?.name ?? '';
+}
+$('chat-model').addEventListener('click', () => pickModel($('chat-model'), $('chat-form')));
 /** Asks again what is connected; with `look`, this Mac is looked over for Claude Code first. */
 const relink = (look) => window.api.connections[look ? 'look' : 'view']().then(relinked);
 
@@ -6011,22 +6047,13 @@ function settings() {
   });
 
   // The default model: one of those the switched-on connections offer, under each one's name.
-  const offering = () => (linked?.providers ?? []).filter((p) => p.enabled && p.models.length);
   const choose = el('button', 'set-button select');
   choose.type = 'button';
   const chosen = el('span');
   const arrow = el('span', 'menu-icon');
   arrow.dataset.icon = 'down';
   choose.append(chosen, arrow);
-  choose.addEventListener('click', () => {
-    const entries = [];
-    let heading = null;
-    for (const p of offering()) {
-      if (p.name !== heading) entries.push((heading = p.name)); // (models added from the same place stand under one heading)
-      for (const m of p.models) entries.push({ name: m.name, on: linked.model?.provider === p.id && linked.model.id === m.id, run: () => window.api.connections.model(p.id, m.id).then(relinked) });
-    }
-    openMenu(entries, choose, true);
-  });
+  choose.addEventListener('click', () => pickModel(choose));
   syncs.push(() => {
     chosen.textContent = linked?.model?.name ?? 'No connection';
     choose.disabled = !offering().length; // nothing to choose from without a connection, or until its models are listed

@@ -43,6 +43,7 @@ const RUNS = [
   ['chat end to end, with Claude', 'chat.mjs', {}],
   ['chat end to end, with ChatGPT', 'chat.mjs', { CODEX: '1' }],
   ['news: what changed in each version, in a dialog', 'news.mjs', {}],
+  ['model: the model in use, named in the chat', 'model.mjs', {}],
 ];
 
 /** What a run printed, with what is never the same twice taken out: times, the ids of chats, the ports and folders of this run. */

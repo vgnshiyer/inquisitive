@@ -1,0 +1,12 @@
+0 connected	[true,["GPT-6.2 Sol",[["ChatGPT",1],["Claude",4]]]]
+0 logs of the first run	"[]"
+1 at the start	{"whole":false,"in use":"Claude Opus","models":[["ChatGPT",0],["Claude",4]],"label":{"shown":false,"says":"Claude Opus","open":false,"arrow":"180deg"}}
+1 the chat opened	{"whole":true,"in use":"GPT-6.2 Sol","models":[["ChatGPT",1],["Claude",4]],"label":{"shown":true,"says":"GPT-6.2 Sol","open":false,"arrow":"180deg"}}
+2 two rows	{"tall":78,"the typing has the width":true,"the model under it":true,"its name starts with the typing":true,"the button at the right":true,"in one row":true}
+3 its menu	{"rows":["ChatGPT","GPT-6.2 Sol*","Claude","Claude Fable","Claude Opus","Claude Sonnet","Claude Haiku"],"label":{"shown":true,"says":"GPT-6.2 Sol","open":true,"arrow":"0deg"},"left edge on the field":true,"over it, clear":6}
+3 chosen	{"label":{"shown":true,"says":"Claude Sonnet","open":false,"arrow":"180deg"},"kept":{"provider":"claude","id":"sonnet","name":"Claude Sonnet"},"menu":false}
+3 pressed twice	[true,false,false]
+4 one model	{"whole":true,"in use":"GPT-6.2 Sol","models":[["ChatGPT",1]],"label":{"shown":false,"says":"GPT-6.2 Sol","open":false,"arrow":"180deg"},"tall":44}
+4 several again	{"label":{"shown":true,"says":"Claude Sonnet","open":false,"arrow":"180deg"},"tall":78}
+5 in Settings	{"says":"Claude Sonnet","rows":["ChatGPT","GPT-6.2 Sol","Claude","Claude Fable","Claude Opus","Claude Sonnet*","Claude Haiku"],"under its button":6,"right edges together":true}
+logs	"[]"
