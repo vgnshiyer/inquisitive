@@ -12,7 +12,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (args[0] === '--version') return console.log('2.1.300 (Claude Code)');
   if (args[0] === 'auth' && args[1] === 'status') return console.log(JSON.stringify({ loggedIn: Boolean(state.signedIn) }));
   if (args[0] === 'auth' && args[1] === 'login') {
-    log({ login: true });
+    log({ login: true, session: Object.keys(process.env).filter((name) => /^(CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_CODE_|CLAUDE_AGENT_SDK_)/.test(name)).sort() });
     await wait(state.loginMs ?? 300);
     if (state.loginFails) { console.error('Error: Login was cancelled in the browser.'); process.exit(1); }
     fs.writeFileSync(stateFile, JSON.stringify({ ...state, signedIn: true }));

@@ -13,6 +13,8 @@ const setFake = (state) => writeFileSync(fakeState, JSON.stringify(state)); setF
 const calls = () => (existsSync(fakeCalls) ? readFileSync(fakeCalls, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
 const mock = await startMock();
 Object.assign(process.env, { INQUISITIVE_AI_ISSUER: mock.base, INQUISITIVE_AI_RESOURCE: mock.base + '/v1', INQUISITIVE_AI_CODEX: mock.base + '/codex', INQUISITIVE_AI_ANTHROPIC: mock.base + '/anthropic', INQUISITIVE_AI_CLAUDE: fake, CLAUDE_CONFIG_DIR: out + '/claude-config', INQUISITIVE_AI_SDK: S + '/fake/agent-sdk.mjs' });
+// (The app is started as it is from inside a Claude Code session, with that session's own variables: none of them is to reach the Claude Code it runs.)
+Object.assign(process.env, { CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH: '1', CLAUDE_CODE_SESSION_ID: 'a-session', CLAUDE_AGENT_SDK_VERSION: '0.0.0' });
 const { wait, run, stop, logs, shot, scheme } = await start(S + '/..', out, { sample: false });
 const show = (name, value) => console.log(name + '	' + JSON.stringify(value));
 const kept = () => JSON.parse(readFileSync(profile + '/connections.json', 'utf8'));
@@ -58,6 +60,7 @@ try {
   setFake({}); await press('Claude', 'Connect'); const seenSteps = []; for (let t = 0; t < 60; t++) { const d = await dialog(); const now = d?.steps.map((s) => s[0]).join(' '); if (now && seenSteps.at(-1) !== now) seenSteps.push(now); if (d?.foot[0] === 'Done') break; await wait(50); }
   show('3 steps seen', seenSteps); { const d = await dialog(); show('3 connected', { ...d, steps: d.steps.map((s) => [s[0], s[1], s[2].replace(/[\d.]+ s/, 'N s'), s[3]]) }); }
   await shot('dialog-claude'); await foot('Done'); await wait(500);
+  show('3 run as its own', { 'signing in was handed': [...new Set(calls().filter((c) => c.login).flatMap((c) => c.session))], 'the check was handed': calls().filter((c) => !c.login).at(-1).session });
   show('3 rows', await rows()); show('3 reasoning', await reason()); show('3 kept', { ...kept(), mode: (statSync(profile + '/connections.json').mode & 0o777).toString(8) });
   // 4. Asking goes to Claude Code: one prompt, no tools, in an empty folder; a second question carries the first.
   rmSync(fakeCalls, { force: true });

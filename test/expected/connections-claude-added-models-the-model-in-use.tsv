@@ -8,6 +8,7 @@
 3 given up	{"dialog":null,"row":["Claude","Claude subscription",["(Not signed in)","Connect"]],"kept":"no file","signedIn":false}
 ~3 steps seen
 3 connected	{"title":"Connect Claude","steps":[["done","Claude Code","Version 2.1.300",[]],["done","Account","Signed in.",[]],["done","Connection","Claude replied in N s.",[]]],"foot":["Done"]}
+3 run as its own	{"signing in was handed":[],"the check was handed":[]}
 3 rows	[["ChatGPT","Sign in to ask about what you read.",["Connect"]],["Claude","Claude subscription",["[on]","…"]],["Another model",null,["Add"]],["Default model",null,["Claude Opus"]],["Reasoning","",["Default","Low","Medium","High"]]]
 3 reasoning	["",["Default*","Low","Medium","High"]]
 3 kept	{"claude":true,"endpoints":[],"off":[],"model":null,"effort":null,"mode":"600"}

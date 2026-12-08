@@ -98,13 +98,27 @@ function isProgram(file) {
   }
 }
 
+// Started from inside a Claude Code session (from its terminal, or opened by it), the app is
+// handed that session's own variables, and a Claude Code run with them takes itself for the
+// session's child: it looks to a host to sign it in again when its sign-in runs out, and
+// here there is none to answer, so Claude stops replying until the app is opened afresh. A
+// tool is run without them: as it is when the app is opened from the Dock.
+const SESSION = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_.+|CLAUDE_AGENT_SDK_.+)$/;
+
+/** What a tool is run with: what this app was started with, less a Claude Code session's own
+    variables if it was started inside one, and with the tool's home first on the PATH. */
+function surroundings(file, from = process.env) {
+  const inside = Boolean(from.CLAUDECODE || from.CLAUDE_CODE_ENTRYPOINT);
+  const own = Object.entries(from).filter(([name]) => !(inside && SESSION.test(name)));
+  return { ...Object.fromEntries(own), PATH: [path.dirname(file), ...BIN_DIRS, from.PATH].filter(Boolean).join(path.delimiter) };
+}
+
 /** Runs a program to its end. Resolves with what it printed and how it ended; `timedOut` is
     set if it was stopped for taking too long. Rejects only if it could not be started, or
     was called off through `signal`. `onLine` is handed each line it prints, as it prints it. */
 function run(file, args, { input = '', cwd, timeout = 15e3, signal, onLine } = {}) {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, PATH: [path.dirname(file), ...BIN_DIRS, process.env.PATH].filter(Boolean).join(path.delimiter) };
-    const child = spawn(file, args, { cwd, env, signal });
+    const child = spawn(file, args, { cwd, env: surroundings(file), signal });
     let out = '';
     let err = '';
     let timedOut = false;
@@ -279,7 +293,7 @@ async function askClaude({ system, messages, model, effort, tools = [] }, { onTe
         maxTurns: TURNS,
         cwd: workDir(),
         abortController: stop,
-        env: { ...process.env, PATH: [path.dirname(file), ...BIN_DIRS, process.env.PATH].filter(Boolean).join(path.delimiter), CLAUDE_AGENT_SDK_CLIENT_APP: `inquisitive/${app.getVersion()}` },
+        env: { ...surroundings(file), CLAUDE_AGENT_SDK_CLIENT_APP: `inquisitive/${app.getVersion()}` },
         stderr: (data) => (errors += data),
       },
     });
