@@ -2,6 +2,12 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.6 - 2026-12-07
+
+Claude keeps its sign-in when Inquisitive is opened from inside a Claude Code session.
+
+- Opened from a Claude Code session (from its terminal, or by Claude Code itself), Inquisitive passed that session's settings on to the Claude Code it runs. Claude Code then looked to the session to renew its sign-in, and could stop replying once the sign-in ran out, until the app was opened again. Inquisitive now runs Claude Code as it does when opened from the Dock.
+
 ## 0.2.5 - 2026-12-07
 
 The chat names the model in use and lets you change it, and "What's new" opens in the app.
