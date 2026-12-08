@@ -98,6 +98,10 @@ Builds the app signed with the hardened runtime, has Apple notarize it, and puts
 Developer ID Application certificate in your keychain, and your notarization credentials
 stored once under the name `inquisitive` (`release.sh` says how).
 
+What a release says on GitHub is written beside it, in `dist/Inquisitive-<version>-notes.md`,
+from that version's entry in `CHANGELOG.md`: the same words the app shows under "What's
+new". A version with no entry there is not released.
+
 ## Where things are
 
 | Path | What it is |
