@@ -26,8 +26,8 @@ contextBridge.exposeInMainWorld('api', {
     newer: () => ipcRenderer.invoke('update:newer'),
     /** Open the page the latest release is downloaded from, in the browser. */
     get: () => ipcRenderer.send('update:get'),
-    /** Open the page of every release and what changed in each, in the browser. */
-    notes: () => ipcRenderer.send('update:notes'),
+    /** What changed in each version up to this one, the newest first, as the app carries it (Markdown). */
+    notes: () => ipcRenderer.invoke('update:notes'),
   },
 
   /** Open the page feedback is written on, in the browser. */

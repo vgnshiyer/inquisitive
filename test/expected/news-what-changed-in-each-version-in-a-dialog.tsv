@@ -1,0 +1,10 @@
+0 the link	{"says":"What’s new","after":true}
+1 opened	{"dialog":true,"focus":"news-list","title":"What’s new","labelled":true}
+1 versions	{"this version first":true,"as the file has them":true,"each has a day":true,"each has words":true,"each lists changes":true}
+1 nothing of it leaves the app	{"links":0,"pictures":0}
+2 laid out	{"wide":560,"list to the edges":true,"first version under the title":true,"longer than it shows":true}
+2 wheel	{"scrolled":400,"title stays":true}
+3 Escape	{"dialog":false,"focus":"set-news"}
+3 the cross	{"dialog":false,"focus":"set-news"}
+3 a press beside it	{"dialog":false,"focus":"BODY"}
+logs	"[]"

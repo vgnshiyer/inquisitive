@@ -163,7 +163,16 @@ ipcMain.handle('update:newer', async () => {
 // The page the latest release is downloaded from, and the page of every release with what
 // changed in each, opened in the browser.
 ipcMain.on('update:get', () => !headless && shell.openExternal(RELEASES + '/latest'));
-ipcMain.on('update:notes', () => !headless && shell.openExternal(RELEASES));
+// What changed in each version, as the app itself carries it (CHANGELOG.md): no one is asked.
+// (Were it ever not to be read, the page of releases is opened in its place.)
+ipcMain.handle('update:notes', () => {
+  try {
+    return fs.readFileSync(path.join(__dirname, 'CHANGELOG.md'), 'utf8');
+  } catch {
+    if (!headless) shell.openExternal(RELEASES);
+    return '';
+  }
+});
 // Feedback: a new issue on the app's page at GitHub, with the app's version written in it.
 ipcMain.on('feedback', () => !headless && shell.openExternal(`https://github.com/vgnshiyer/inquisitive/issues/new?body=${encodeURIComponent(`\n\nInquisitive ${app.getVersion()}`)}`));
 

@@ -6098,7 +6098,7 @@ function settings() {
   const foot = el('p', 'set-foot');
   const news = el('button', 'set-news', 'What\u2019s new');
   news.type = 'button';
-  news.addEventListener('click', () => window.api.update.notes());
+  news.addEventListener('click', showNews);
   foot.append('inquisitive', el('span', 'star', '*'), el('span', 'version', about?.version ?? ''), news);
 
   const page = el('div', 'settings');
@@ -6145,6 +6145,44 @@ for (const button of document.querySelectorAll('#rail [data-tab]')) {
 // A newer version: asked after when the window opens and a few times a day while it stays
 // open (the main process asks GitHub once a day at most). When there is one, a row over
 // Settings says so, and opens the page to get it from.
+/** What changed in each version, in a dialog: the newest first, each under its number and
+    its day, as the notes the app carries have them (a part begins "## 0.2.4 - 2026-12-07"). */
+async function showNews() {
+  const notes = await window.api.update.notes().catch(() => '');
+  const parts = notes.split(/^## /m).slice(1);
+  if (!parts.length) return;
+  const form = el('form', 'modal news');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-labelledby', 'news-title');
+  const title = el('h2', 'modal-title', 'What\u2019s new');
+  title.id = 'news-title';
+  const close = el('button', 'tool modal-close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close');
+  close.append(el('span', 'icon'));
+  close.addEventListener('click', closeDialog);
+  const head = el('div', 'modal-head');
+  head.append(title, close);
+  const list = el('div', 'news-list');
+  list.tabIndex = 0; // (so that the keys scroll it)
+  for (const part of parts) {
+    const [, version, year, month, date] = part.match(/^(\S+)(?: - (\d{4})-(\d\d)-(\d\d))?/) ?? [];
+    const name = el('h3', 'news-version', version);
+    if (year) name.append(el('span', 'news-day', new Date(year, month - 1, date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })));
+    const words = el('div', 'news-words');
+    words.append(DOMPurify.sanitize(marked.parse(part.slice(part.indexOf('\n') + 1)), WRITTEN));
+    for (const link of words.querySelectorAll('a')) link.replaceWith(...link.childNodes); // (the notes link nowhere)
+    const release = el('section', 'news-release');
+    release.append(name, words);
+    list.append(release);
+  }
+  form.append(head, list);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  openDialog(form);
+  list.focus();
+}
+
 async function offerUpdate() {
   const version = await window.api.update.newer().catch(() => '');
   const row = $('rail-update');

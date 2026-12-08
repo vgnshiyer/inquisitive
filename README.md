@@ -56,7 +56,7 @@ notarized by Apple.
 When a newer version is out, a row over Settings in the sidebar says so and opens the page
 to get it from. To know, the app asks GitHub which release is the latest, once a day at
 most; the question carries nothing about you or your library. What changed in each version
-is on the [releases page](../../releases), which "What's new" at the foot of Settings opens.
+is in [CHANGELOG.md](CHANGELOG.md), which "What's new" at the foot of Settings shows.
 
 ## Run from source
 

@@ -1,0 +1,99 @@
+# What’s new in Inquisitive
+
+What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
+
+## 0.2.4 - 2026-12-07
+
+The sidebar says when a newer version is out and takes feedback, and connecting Claude works where Claude Code cannot use the newest model.
+
+- When a newer version is out, a row appears over Settings in the sidebar and opens the page to get it from. To know, the app asks GitHub which release is the latest, once a day at most; the question carries nothing about you or your library. Versions before this one do not ask, so they will not show the row.
+- A Feedback row over Settings opens a new issue on GitHub, with the app's version written in it.
+- "What's new", beside the version at the foot of Settings, opens the list of releases and what changed in each.
+- Settings is one column across the page.
+- Connecting Claude no longer asks for a particular model, so the check passes wherever Claude Code itself answers. Before, it could fail with a line beginning `[claude-code:unrecognized_model]`.
+- The models offered for Claude are only those your Claude Code is new enough for, as in its own menu.
+- When Claude Code will not take the model chosen, the app says so and what to do: choose another in Settings, or update Claude Code.
+- Any other failure from Claude Code is reported in its own words, not in the notes it prints beside them.
+
+## 0.2.2 - 2026-12-04
+
+Books show their covers: in a grid a card is the book's cover, and Home shows what you were reading with its cover and in its colour.
+
+- In a grid (Library, Collections, Finished) a card is its book's cover, with how far you are under it. A PDF shows its first page. What has no cover keeps the one made for it.
+- A book's cover is shaded down its left edge, as a bound book is.
+- Covers are made once, from the file itself, and kept in a `Covers` folder in the library.
+- Home: the largest tile shows the cover of what you had open, and takes its colour.
+- Removing something from the library asks first.
+- The filters, the sort button and the strips of options in Settings and the reader are round at their ends.
+- Round hover on the cross that closes a dialog.
+- Pointed at, a card in a grid rises a little; its cover no longer turns.
+
+## 0.2.1 - 2026-12-04
+
+Only the page wears the reader's colour now: the chat and everything that opens over the page are in the app's own light and dark.
+
+- The chat beside the page, and the menus, highlight colours, footnotes, Look up and dialogs that open over the reader, use the app's light or dark, whichever suits the reader's colour. Drawings in a chat follow, in the dark too.
+- Chat: a round send and stop button, and the asterisk ticks while a chat is being opened.
+- In a grid, a card is a book: tighter corners at its spine, a cover that turns under the pointer, and a subtler wash of its collection's colour.
+- Finished: its cards say "Finished" after the day, as the same cards do in the Library.
+- Edit details: for what is finished, the day it was finished can be changed, from a small calendar.
+- Home lists more of what is in the library.
+- Buttons, filters and settings are written at the sidebar's size, with the chosen option a little heavier.
+- Round hover on the icons at the top of the window and of the chat, and on "Sort into collections" and "Fill in".
+
+## 0.2.0 - 2026-12-04
+
+A new look for everything outside the reader.
+
+- The library's screens are redrawn: a quiet grey ground with lighter panels on it, a graphite ink, and boxed controls. Pages use the whole width beside the sidebar. The reader is as it was.
+- Home is tiles: what to carry on with, your reading this week day by day, what else you have open, one of your highlights, and what was added lately.
+- Library and Collections are a list, or a grid of cards; a switch beside the sort chooses. Finished stays a timeline.
+- Reading progress is a ring in the collection's colour. Something new or finished says so instead.
+- A collection has twelve colours to choose from.
+- A new app icon and opening, in the same colours.
+
+## 0.1.5 - 2026-12-02
+
+Two changes since 0.1.4.
+
+- The highlight colours come up where a selection ends, so the pointer is already beside them when you let go.
+- The sidebar's outline, the rules beside collection and section names, and the outlines of the filters and the sort button are in the hover colour and a little thicker.
+
+## 0.1.4 - 2026-12-02
+
+Three changes since 0.1.3.
+
+- Every card is one size on every page: Home, Library, Collections and Finished. A narrower window fits fewer to a row; a card is never stretched or squeezed.
+- The sidebar has an outline, and its asterisk travels to the end of the name as the sidebar opens, with the letters coming in behind it.
+- New paper, hover and quiet text colours in light and dark, and the light from the top of the window is gone.
+
+## 0.1.3 - 2026-12-01
+
+Three changes since 0.1.2.
+
+- Look up shows its answer as it comes, in place of waiting for the whole of it.
+- The Look up card stays with its words when you scroll, and goes once it is out of sight. A click elsewhere, Escape or a turn of the page still puts it away.
+- Escape clears what find marked on the page, with the find panel open or closed.
+
+## 0.1.2 - 2026-11-30
+
+Two changes since 0.1.1.
+
+- In the Library and on Home, a card's progress line is drawn in its collection's colour. Items in no collection keep the ink.
+- Ask about this puts the passage over the chat's field as a chip: one line in quotation marks, with a button to leave it out. The whole passage still goes with your question.
+
+## 0.1.1 - 2026-11-29
+
+Two changes since 0.1.0.
+
+- Look up now appears for a word or short phrase selected inside a highlight, and looks up those words. Ask about this takes them too, where it used to take the whole highlight.
+- The chat stands on a brighter paper in the Light and Sepia themes. On Light, what you ask and the field are filled with the theme's own cream.
+
+## 0.1.0 - 2026-11-27
+
+The first release of Inquisitive, a reading app and personal library for the Mac.
+
+- A library for EPUBs, PDFs and articles saved from the web, kept as plain files in a folder of your own.
+- A reader with pages or scrolling, contents, find, footnotes beside the text, highlights with margin notes, and six themes.
+- Collections with colours, Home with what to carry on with, and Finished as a timeline by month.
+- Chat beside the page, on a model you already have: ChatGPT by sign-in, Claude through Claude Code, an API key, or a local model. The model reads the book itself to answer.
