@@ -2,6 +2,15 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.5 - 2026-12-07
+
+The chat names the model in use and lets you change it, and "What's new" opens in the app.
+
+- With more than one model to choose from, the chat's field names the one in use, under what you type. Press it for a list of the others; the one you choose is the model in use from then on, as in Settings.
+- "What's new", at the foot of Settings, opens a list of what changed in each version, inside the app. The list comes with the app: nothing is asked of GitHub to show it.
+- A cover much wider than a book's is shown whole in a grid and on Home, centred on the colour of its own edges, where it used to be cropped to fit.
+- A menu whose button is too low in the window to fit under it opens over the button.
+
 ## 0.2.4 - 2026-12-07
 
 The sidebar says when a newer version is out and takes feedback, and connecting Claude works where Claude Code cannot use the newest model.
