@@ -942,6 +942,7 @@ function covered(made, item) {
   const picture = el('img', 'card-cover');
   picture.alt = '';
   picture.draggable = false;
+  whole(picture, item);
   picture.src = 'book://c/' + encodeURIComponent(item.file);
   // A cover that is no longer where it was kept is made again, and the card shown as it
   // would be without one until then.
@@ -966,6 +967,7 @@ function tinted(made, item) {
   const picture = el('img', 'lead-cover');
   picture.alt = '';
   picture.draggable = false;
+  whole(picture, item);
   picture.src = 'book://c/' + encodeURIComponent(item.file);
   picture.addEventListener('error', () => {
     picture.remove();
@@ -979,6 +981,34 @@ function tinted(made, item) {
   if (!/^#[0-9a-f]{6}$/.test(item.cover)) return;
   made.style.setProperty('--cover', item.cover);
   made.classList.add('tinted');
+}
+
+const grounds = new Map(); // a wide cover's file, and the colour it stands on
+
+/** Has a cover much wider than its place shown whole, where it would lose its sides: it
+    stands in the middle, on the colour of its own top and bottom edges. (The window cannot
+    read a picture it shows from the library, so the colour is taken from the kept bytes.) */
+function whole(picture, item) {
+  picture.addEventListener('load', async () => {
+    if (picture.naturalWidth / picture.naturalHeight <= 0.8) return;
+    picture.classList.add('broad');
+    if (!grounds.has(item.file)) {
+      try {
+        const from = await createImageBitmap(new Blob([await window.api.library.cover(item.file)], { type: 'image/jpeg' }));
+        const few = new OffscreenCanvas(16, 16);
+        const pen = few.getContext('2d', { willReadFrequently: true });
+        pen.drawImage(from, 0, 0, few.width, few.height);
+        from.close?.();
+        const { data } = pen.getImageData(0, 0, few.width, few.height);
+        const sum = [0, 0, 0];
+        for (const row of [0, few.height - 1]) for (let x = 0; x < few.width; x++) for (let part = 0; part < 3; part++) sum[part] += data[(row * few.width + x) * 4 + part];
+        grounds.set(item.file, `rgb(${sum.map((one) => Math.round(one / (few.width * 2))).join(' ')})`);
+      } catch {
+        return; // (it stands on what is behind it)
+      }
+    }
+    picture.style.setProperty('--ground', grounds.get(item.file));
+  });
 }
 
 function wantCover(item) {

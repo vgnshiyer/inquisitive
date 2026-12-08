@@ -137,6 +137,8 @@ contextBridge.exposeInMainWorld('api', {
     picture: (file, name) => ipcRenderer.invoke('library:picture', file, name),
     /** Keep an item's cover: a small JPEG, as bytes. */
     keepCover: (file, bytes) => ipcRenderer.invoke('library:keep-cover', file, bytes),
+    /** An item's kept cover, as bytes. */
+    cover: (file) => ipcRenderer.invoke('library:cover', file),
     /** The size of every file inside a book. */
     sizes: (file) => ipcRenderer.invoke('library:sizes', file),
     /** What is highlighted in an item, and the notes on it. */

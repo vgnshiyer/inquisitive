@@ -416,6 +416,7 @@ function listen() {
   ipcMain.handle('library:bytes', (event, file) => fs.readFileSync(within(file))); // a whole file, for a PDF
   ipcMain.handle('library:picture', (event, file, name) => inside(file, name)); // one file inside a book, as bytes
   ipcMain.handle('library:keep-cover', (event, file, bytes) => keepCover(file, bytes));
+  ipcMain.handle('library:cover', (event, file) => fs.readFileSync(cover(file))); // a kept cover, as bytes
   // An article: the page at an address, and then the article found in it, saved. What goes
   // wrong is told in the answer, not thrown: { error }.
   ipcMain.handle('library:page', (event, address) => page(address).catch((error) => ({ error: error.message })));

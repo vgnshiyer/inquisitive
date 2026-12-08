@@ -1607,6 +1607,15 @@ body[data-view='collections'] .card-shelf {
   object-position: 50% 0;
 }
 
+/* A cover much wider than a book is shown whole, in the middle, on the colour of its own top
+   and bottom edges: filling the face would cost it its sides. */
+.slab .card-cover.broad,
+.lead-cover.broad {
+  background: var(--ground, transparent);
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
 .slab.covered .card-name,
 .slab.covered .card-head {
   display: none;
