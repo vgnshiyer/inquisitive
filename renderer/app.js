@@ -72,6 +72,7 @@ const TABS = [
   { id: 'home', name: 'Home', home: true },
   { id: 'library', name: 'Library', test: () => true, tools: true },
   { id: 'finished', name: 'Finished', test: (item) => item.progress >= 1, dated: true, empty: 'What you finish reading is kept here.' },
+  { id: 'highlights', name: 'Highlights', lights: true }, // all that is highlighted, on one sheet that has the whole window: not on the rail, but reached from Home's highlight
   { id: 'collections', name: 'Collections', shelves: true },
   { id: 'settings', name: 'Settings', settings: true }, // a page of its own: the app's settings
 ];
@@ -170,28 +171,134 @@ function week() {
   });
 }
 
-/** On Home: how long you have read this week, and under it a bar for each of its days, each
-    over its day's letter. Today's is in the ink; a day with nothing read is a mark on the
-    line, and a day still to come a fainter one. Beside the tile's name, how long today. */
+// How long you mean to read each day, in minutes: half an hour until you say otherwise (from
+// Home's tile, or in Settings). There is always one.
+const GOAL = { first: 30, most: 1440 };
+let goal = (() => {
+  const kept = Number(localStorage.getItem('goal'));
+  return Number.isInteger(kept) && kept >= 1 && kept <= GOAL.most ? kept : GOAL.first;
+})();
+
+/** The dialog that sets the day's goal: a number of minutes. */
+function openGoal() {
+  const form = el('form', 'modal details');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-labelledby', 'goal-title');
+  const heading = el('h2', 'modal-title', 'Daily goal');
+  heading.id = 'goal-title';
+  const head = el('div', 'modal-head');
+  head.append(heading);
+
+  const field = el('input', 'add-field details-field');
+  field.type = 'text';
+  field.inputMode = 'numeric';
+  field.maxLength = 4;
+  field.value = String(goal);
+  field.placeholder = String(GOAL.first);
+  field.spellcheck = false;
+  field.autocomplete = 'off';
+  const named = el('label', 'details-name', 'Minutes a day');
+  named.append(field);
+
+  const set = (minutes) => {
+    localStorage.setItem('goal', String((goal = minutes)));
+    closeDialog();
+    if (tab.settings) settled?.();
+    else drawShelf();
+  };
+  const cancel = el('button', 'set-button', 'Cancel');
+  cancel.type = 'button';
+  cancel.addEventListener('click', closeDialog);
+  const keep = el('button', 'set-button filing-go', 'Save');
+  const able = () => (keep.disabled = !(Number(field.value) >= 1 && Number(field.value) <= GOAL.most)); // a goal is a number of minutes in a day
+  field.addEventListener('input', () => {
+    field.value = field.value.replace(/\D/g, '');
+    able();
+  });
+  able();
+  const foot = el('div', 'filing-foot');
+  foot.append(cancel, keep);
+  form.append(head, named, foot);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!keep.disabled) set(Number(field.value));
+  });
+  openDialog(form, false);
+  field.focus();
+  field.select();
+}
+
+/** Today's reading against the day's goal, as a ring: as much of it drawn as has been read,
+    from the top round, and all of it once the goal is met. In its middle, how long today. */
+function goalRing(seconds, aim) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const R = 42; // (in a square of 96, with a line of 8: style.css)
+  const circle = (name) => {
+    const made = document.createElementNS(NS, 'circle');
+    made.setAttribute('class', name);
+    made.setAttribute('cx', '48');
+    made.setAttribute('cy', '48');
+    made.setAttribute('r', String(R));
+    return made;
+  };
+  const drawn = document.createElementNS(NS, 'svg');
+  drawn.setAttribute('class', 'goal-ring');
+  drawn.setAttribute('viewBox', '0 0 96 96');
+  drawn.setAttribute('aria-hidden', 'true'); // (the button it is in says it)
+  drawn.append(circle('ring-track'));
+  const done = Math.min(1, seconds / aim);
+  if (done > 0) {
+    // (The line's round ends reach half its width past the arc at either end: see ring.)
+    const round = 2 * Math.PI * R;
+    const arc = circle('ring-done');
+    arc.setAttribute('stroke-dasharray', done >= 1 ? 'none' : `${Math.max(0.01, done * round - 8)} ${round}`);
+    drawn.append(arc);
+  }
+  const minutes = seconds ? Math.max(1, Math.round(seconds / 60)) : 0;
+  const now = el('div', 'goal-now');
+  now.append(
+    el('span', 'goal-count', minutes < 60 ? String(minutes) : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`),
+    el('span', 'goal-unit', minutes < 60 ? 'min' : 'h'),
+  );
+  const made = el('div', 'goal');
+  made.append(drawn, now);
+  return made;
+}
+
+/** On Home, two tiles across: how long you have read this week, and under it a bar for each
+    of its days, each over its day's letter. Today's is in the ink; a day with nothing read is
+    a mark on the line, and a day still to come a fainter one. Today stands beside the week
+    as a ring that fills towards the day's goal; a dot under a day's letter says the goal was
+    met on it, and beside the tile's name is on how many days of the week it was. The ring
+    and the goal under it are a button, which opens the dialog that sets the goal. */
 function weekTile() {
   const days = week();
   const all = days.reduce((sum, day) => sum + day.seconds, 0);
   const most = Math.max(1, ...days.map((day) => day.seconds));
   const today = dayOf(new Date());
-  const made = el('section', 'tile week');
+  const aim = goal * 60;
+  const made = el('section', 'tile week wide');
   const head = el('div', 'tile-head');
-  head.append(el('span', 'tile-label', 'This week'));
-  if (spent[today]) head.append(el('span', 'tile-label', span(spent[today]) + ' today'));
+  head.append(el('span', 'tile-label', 'This week'), el('span', 'tile-label', `${days.filter((day) => day.seconds >= aim).length} of 7 days`));
   const bars = el('div', 'week-bars');
   for (const day of days) {
     const column = el('span', dayOf(day.date) === today ? 'today' : day.ahead ? 'ahead' : day.seconds ? '' : 'none');
     const bar = el('i');
     if (day.seconds) bar.style.setProperty('--share', Math.max(0.08, day.seconds / most).toFixed(3));
-    column.append(bar, el('b', '', day.date.toLocaleDateString(undefined, { weekday: 'narrow' })));
+    column.append(bar, el('b', '', day.date.toLocaleDateString(undefined, { weekday: 'narrow' })), el('em', day.seconds >= aim ? 'met' : ''));
     if (!day.ahead) column.dataset.tip = `${day.date.toLocaleDateString(undefined, { weekday: 'long' })}: ${day.seconds ? span(day.seconds) : 'nothing read'}`;
     bars.append(column);
   }
-  made.append(head, el('span', 'week-sum', all ? span(all) : '0 min'), bars);
+  const now = el('button', 'week-now');
+  now.type = 'button';
+  now.dataset.tip = 'Change goal';
+  now.setAttribute('aria-label', `${spent[today] ? span(spent[today]) : 'Nothing'} read today, of ${span(aim)}. Change goal`);
+  now.append(goalRing(spent[today] ?? 0, aim), el('span', 'tile-label', `of ${span(aim)} today`));
+  now.addEventListener('click', openGoal);
+  const rest = el('div', 'week-rest');
+  rest.append(head, el('span', 'week-sum', all ? span(all) : '0 min'), bars);
+  made.append(now, rest);
   return made;
 }
 
@@ -208,6 +315,10 @@ const QUOTE = (() => {
   return { text: said.text.trim(), by: String(said.by ?? '').trim() };
 })();
 let tab = TABS[0]; // the tab chosen on the rail
+let seaOnly = null; // the one item whose highlights the sheet shows, when it was asked for one's
+let seaFrom = null; // where the sheet was come to from, and goes back to: { tab, shelf, item (what was being read) }
+let seaSought = null; // what is being looked for on the sheet and which match it is at ({ words, at }), kept while a match is read
+let seaFind = null; // the sheet's find, while the sheet is up: open(), close(), and whether it is open (on())
 let shelfOnly = null; // on the Collections page: the one collection shown by itself (its id), if it was chosen by name on the rail
 let open = null; // the item being read, if any
 // Which kinds Library and Collections each show, and in what order. Each keeps its own.
@@ -406,7 +517,33 @@ document.addEventListener('scroll', (e) => {
 
 /** Empty in the library (the heading says where you are); while reading, the tab, which
     leads back to it, and then the title. */
+/** Shows the sheet of highlights: all of them, or one item's. Where it was come to from (a
+    page of the library, or what was being read) is where it goes back to. */
+function showLights(item = null) {
+  if (!tab.lights) seaFrom = { tab: tab.id, shelf: shelfOnly, item: open };
+  seaOnly = item;
+  seaSought = null;
+  if (!open) return tab.lights ? (drawShelf(), drawCrumbs()) : choose('highlights');
+  tab = TABS.find((entry) => entry.lights); // (from a book: the book is put away, and the sheet is the page behind it)
+  shelfOnly = null;
+  showLibrary();
+  $('library').scrollTop = 0;
+}
+
+/** Leaves the sheet for where it was come to from. */
+function leaveLights() {
+  const { tab: id = TABS[0].id, shelf = null, item = null } = seaFrom ?? {};
+  choose(id, shelf);
+  if (item && items.includes(item)) read(item);
+}
+
 function drawCrumbs() {
+  // (The sheet of highlights has the window, as a book has: the way back from it is here.)
+  if (!open && tab.lights) {
+    const back = el('button', 'step long', seaFrom?.item?.title ?? TABS.find((entry) => entry.id === seaFrom?.tab)?.name ?? TABS[0].name);
+    back.addEventListener('click', leaveLights);
+    return $('crumbs').replaceChildren(back, el('span', 'sep', '/'), el('span', 'here', tab.name));
+  }
   if (!open) return $('crumbs').replaceChildren();
   const back = el('button', 'step', tab.name);
   back.addEventListener('click', showLibrary);
@@ -486,6 +623,8 @@ function choose(id, shelf = null) {
   drawShelf();
   drawCrumbs();
   $('library').scrollTop = 0;
+  if (!tab.lights) seaSought = seaFind = seaOnly = seaFrom = null; // (find on the sheet of highlights is over when the sheet is left)
+  if (Boolean(tab.lights) !== Boolean(was.lights)) shy(Boolean(tab.lights));
   if (tab !== was || shelfOnly !== wasOnly) arrive();
 }
 
@@ -494,7 +633,7 @@ function choose(id, shelf = null) {
 // to be felt more than seen. A page arrives when you turn to it from another, when you come
 // back to the library from reading, and when the app opens; not when it is drawn again
 // where it stands (a book added, a filter chosen), which would be a flicker.
-const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .era-when, .era-year, .card:not(.tile .card), .tile, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .begin > *)';
+const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .era-when, .era-year, .card:not(.tile .card), .tile, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .isle, .begin > *)';
 
 function arrive() {
   rise(ARRIVING);
@@ -756,7 +895,8 @@ function cardMenu(item) {
   const done = item.progress >= 1;
   return [
     { name: 'Open', icon: 'open', run: () => read(item) },
-    { name: 'Edit details', icon: 'pen', run: () => openDetails(item) },
+    { name: 'Edit details', icon: 'details', run: () => openDetails(item) },
+    ...((keptLights.get(item.id) ?? []).some((light) => typeof light?.text === 'string' && light.text.trim()) ? [{ name: 'Highlights', icon: 'lights', run: () => showLights(item) }] : []),
     // A book marked unread opens at its start again; one marked finished, at its end.
     done
       ? { name: 'Mark as unread', icon: 'restart', run: change(() => ((item.progress = 0), delete item.finished, delete item.at)) }
@@ -880,11 +1020,10 @@ function listTile(name, list, size = '', least = 3) {
   return made;
 }
 
-/** Home: a page of tiles. What you had open last, largest; beside it the week's reading and
-    what is close to finishing (or, with nothing close, what else you are reading); under
-    those one of your highlights. These keep a height of their own. Under them, taking what
-    height the window has left: whatever else there is of what you are reading, and what was
-    added lately. A list shows as many lines as fit its tile. A tile with nothing to show is
+/** Home: a page of tiles. What you had open last, largest; beside it the week's reading, and
+    under that one of your highlights (or, with none, what else you are reading). These keep
+    a height of their own. Under them, taking what height the window has left: what else you
+    are reading, the nearest to its end first, and what was added lately. A list shows as many lines as fit its tile. A tile with nothing to show is
     left out, and the others take up its room. */
 function home() {
   if (!items.length) {
@@ -896,26 +1035,24 @@ function home() {
   // What is already on the page is not shown a second time.
   const under = [lead, ...more, ...near];
   const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added);
-  const lists = [['Close to finishing', near], ['Also reading', more]].filter(([, list]) => list.length);
+  const also = [...near, ...more];
+  const lists = also.length ? [['Also reading', also]] : [];
   const recall = recallTile();
   const made = el('div', 'tiles');
   if (lead) made.append(leadTile(lead));
-  const days = weekTile();
-  made.append(days);
-  // Beside the largest tile: the week and one list, and under them the highlight (or a second list).
-  const first = lists.shift();
-  if (first) made.append(listTile(...first));
-  else days.classList.add('wide');
-  const other = recall ? null : lists.shift();
-  const second = recall ?? (other ? listTile(...other, 'wide') : null);
-  if (second) made.append(second);
+  made.append(weekTile());
+  // Beside the largest tile: the week, two across, and under it the highlight (or, with no
+  // highlight, what else you are reading).
+  if (recall) made.append(recall);
+  else if (lists.length) made.append(listTile(...lists.shift(), 'wide'));
   else if (lead) for (const tile of made.querySelectorAll('.tile:not(.lead)')) tile.classList.add('tall');
-  // The rest, under those: one across the page, or two side by side. (With nothing for there,
-  // the tiles share the window's height between them.)
+  // The rest, under those, each across the page: what else you are reading, then what was
+  // added lately. (With nothing for there, the tiles share the window's height between them.)
   if (recent.length) lists.push(['Recently added', recent]);
   if (!lists.length) return [made];
   const rest = el('div', 'tiles-rest');
-  rest.append(...lists.map(([name, list]) => listTile(name, list, '', RECENT)));
+  // (One under the other: the last takes what height is left, and one before it shows all it has.)
+  rest.append(...lists.map(([name, list], at) => listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT)));
   const page = el('div', 'tiles-page');
   page.append(made, rest);
   return [page];
@@ -1118,10 +1255,12 @@ function recalled() {
   for (const item of items) {
     for (const light of keptLights.get(item.id) ?? []) {
       const text = typeof light?.text === 'string' ? light.text.replace(/\s+/g, ' ').trim() : '';
-      if (text && text.split(' ').length <= LINE_WORDS) lines.push({ item, light, text, order: scatter(String(light.id ?? text)) });
+      if (text) lines.push({ item, light, text, short: text.split(' ').length <= LINE_WORDS, order: scatter(String(light.id ?? text)) });
     }
   }
   if (!lines.length) return null;
+  // (With none short enough, a long one is shown as far as it fits: the tile is the way to the rest.)
+  if (lines.some((line) => line.short)) lines.splice(0, lines.length, ...lines.filter((line) => line.short));
   lines.sort((a, b) => a.order - b.order);
   const now = new Date();
   return lines[Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / DAY) % lines.length];
@@ -1130,19 +1269,27 @@ function recalled() {
 function recallTile() {
   const line = recalled();
   if (!line) return null;
-  const made = el('button', 'tile recall wide');
-  made.type = 'button';
-  made.append(el('span', 'tile-label', 'From your highlights'));
+  // At its head, its name and the way to all of them; the rest of it is a button, which
+  // opens the book at the highlight.
+  const made = el('section', 'tile recall wide');
+  const head = el('div', 'tile-head');
+  const all = el('button', 'recall-all', 'All highlights');
+  all.type = 'button';
+  all.addEventListener('click', () => showLights());
+  head.append(el('span', 'tile-label', 'From your highlights'), all);
+  const there = el('button', 'recall-open');
+  there.type = 'button';
   const quote = el('span', 'recall-quote');
   const words = el('span', 'lights-words', line.text);
   words.dataset.hue = line.light.hue;
   quote.append(words);
-  made.append(quote);
-  if (line.light.note) made.append(el('span', 'recall-note', line.light.note));
+  there.append(quote);
+  if (line.light.note) there.append(el('span', 'recall-note', line.light.note));
   const from = el('span', 'recall-from');
   from.append(el('span', '', [line.item.title, line.item.author].filter(Boolean).join(' · ')), el('span', 'recall-go'));
-  made.append(from);
-  made.addEventListener('click', () => readAt(line.item, line.light));
+  there.append(from);
+  there.addEventListener('click', () => readAt(line.item, line.light));
+  made.append(head, there);
   return made;
 }
 
@@ -1155,6 +1302,327 @@ async function readAt(item, light) {
     if (there) return void goLight(there);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+}
+
+// ---------- the sheet of highlights ----------
+// All that you have highlighted, on one sheet far larger than the window, which it has the
+// whole of, as a book has: the rail slides away, and the bar says the way back. It is
+// reached from Home's highlight ("All highlights"). Each thing with
+// highlights in it has a block: its name, and under that its marked lines as they are on
+// the page, in columns, in the order they come in the book. The blocks stand in rows, what
+// was open last first. The sheet is moved about with two fingers, or dragged; pinched, or
+// with the buttons in its corner, it is made smaller, to see more of it at once. A line
+// opens its book at that place, and a block's name opens the book.
+
+const SEA = { least: 0.3, most: 1, gap: 96, step: 1.25, side: 48, head: 56, foot: 52, read: 0.6 }; // (least: or as small as shows the whole sheet, if that is smaller)
+let seaAt = null; // where the sheet stands and how large ({ x, y, k }), kept while the app is open
+let seaOne = null; // the same for one item's sheet, kept while that sheet is up: { id, view }
+
+function lightsPage() {
+  const blocks = items
+    .map((item) => ({
+      item,
+      lights: (keptLights.get(item.id) ?? []).filter((light) => typeof light?.text === 'string' && light.text.trim()).sort((a, b) => (a.section ?? 0) - (b.section ?? 0) || (a.start ?? 0) - (b.start ?? 0)),
+    }))
+    .filter(({ lights }) => lights.length)
+    .sort((a, b) => when(b.item.opened) - when(a.item.opened));
+  const others = seaOnly && blocks.some(({ item }) => item !== seaOnly); // (one item's sheet: whether anything else has highlights)
+  if (seaOnly) blocks.splice(0, blocks.length, ...blocks.filter(({ item }) => item === seaOnly));
+  seaFind = null;
+  if (!blocks.length) return begin('What you highlight while reading is gathered here.');
+
+  const made = el('div', 'sea');
+  const sheet = el('div', 'sea-sheet');
+  const stops = []; // what find looks through, in the order it is read: each a thing to go to, and the words in it
+  const isles = blocks.map(({ item, lights }) => {
+    const isle = el('section', 'isle');
+    // (As many columns as keep a block about the shape of a window, however much is in it.)
+    isle.style.setProperty('--cols', Math.max(1, Math.ceil(Math.sqrt(lights.length * 0.6))));
+    const name = el('button', 'isle-name', item.title);
+    name.type = 'button';
+    name.addEventListener('click', () => read(item));
+    const by = el('p', 'isle-by');
+    const author = item.author ? el('span', '', item.author) : null;
+    by.append(...(author ? [author, ' · '] : []), lights.length === 1 ? '1 highlight' : `${lights.length} highlights`);
+    // One item's sheet has the way to the whole of it here.
+    if (others) {
+      const all = el('button', 'isle-all', 'All highlights');
+      all.type = 'button';
+      all.addEventListener('click', () => showLights());
+      by.append(' · ', all);
+    }
+    const head = el('div', 'isle-head');
+    head.append(name, by);
+    stops.push({ node: head, aim: name, parts: [[name, item.title], ...(author ? [[author, item.author]] : [])] });
+    const lines = el('div', 'isle-lines');
+    for (const light of lights) {
+      const line = el('button', 'isle-line');
+      line.type = 'button';
+      const said = light.text.replace(/\s+/g, ' ').trim();
+      const words = el('span', 'lights-words', said);
+      words.dataset.hue = light.hue;
+      const quote = el('span', 'isle-words');
+      quote.append(words);
+      line.append(quote);
+      const note = light.note ? el('span', 'isle-note', light.note) : null;
+      if (note) line.append(note);
+      line.addEventListener('click', () => readAt(item, light));
+      lines.append(line);
+      stops.push({ node: line, aim: line, parts: [[words, said], ...(note ? [[note, light.note]] : [])] });
+    }
+    isle.append(head, lines);
+    return isle;
+  });
+  sheet.append(...isles);
+
+  // In the corner: smaller, how large the sheet is now (pressed: its full size), larger.
+  const zoom = el('div', 'sea-zoom');
+  const button = (words, label, run) => {
+    const one = el('button', '', words);
+    one.type = 'button';
+    one.setAttribute('aria-label', label);
+    one.addEventListener('click', run);
+    return one;
+  };
+  const view = (seaOnly ? seaOne?.id === seaOnly.id && seaOne.view : seaAt) || { x: SEA.side, y: SEA.head, k: 1 };
+  let bounds = { w: 0, h: 0 };
+  let least = SEA.least;
+  const put = () => {
+    // The sheet stops at its own edges, a margin in from the window's. Where the whole of it
+    // fits, across or down, it sits in the middle that way.
+    const held = (at, room, long, near, far) =>
+      long <= room - near - far ? near + (room - near - far - long) / 2 : Math.min(near, Math.max(room - far - long, at));
+    view.x = held(view.x, made.clientWidth, bounds.w * view.k, SEA.side, SEA.side);
+    view.y = held(view.y, made.clientHeight, bounds.h * view.k, SEA.head, SEA.foot);
+    sheet.style.transform = `translate(${view.x.toFixed(2)}px, ${view.y.toFixed(2)}px) scale(${view.k.toFixed(4)})`;
+    size.textContent = Math.round(view.k * 100) + '%';
+    less.disabled = view.k <= least + 0.001;
+    more.disabled = view.k >= SEA.most - 0.001;
+    if (seaOnly) seaOne = { id: seaOnly.id, view };
+    else seaAt = view;
+  };
+  /** Makes the sheet `k` large, keeping what is at (x, y) of the page where it is. */
+  const scale = (k, x = made.clientWidth / 2, y = made.clientHeight / 2) => {
+    k = Math.min(SEA.most, Math.max(least, k));
+    view.x = x - (x - view.x) * (k / view.k);
+    view.y = y - (y - view.y) * (k / view.k);
+    view.k = k;
+    put();
+  };
+  const eased = (k) => {
+    sheet.classList.add('easing');
+    scale(k);
+    setTimeout(() => sheet.classList.remove('easing'), 220);
+  };
+  const less = button('\u2212', 'Smaller', () => eased(view.k / SEA.step));
+  const size = button('', 'Full size', () => eased(1));
+  const more = button('+', 'Larger', () => eased(view.k * SEA.step));
+  size.className = 'sea-size';
+  zoom.append(less, size, more);
+
+  // Find, beside it. What is typed is looked for in the highlights, the notes on them, and
+  // the names of what they are from and who wrote it. Nothing on the sheet moves: what does
+  // not match dims, the words that match are marked, and Return goes from one match to the
+  // next, bringing each to the middle of the window.
+  const finding = el('div', 'sea-find');
+  finding.setAttribute('role', 'search');
+  const glass = button('', 'Find in highlights', () => (finding.classList.contains('open') ? shut() : seek()));
+  glass.className = 'sea-find-glass';
+  const field = el('input', 'sea-find-field');
+  field.type = 'text';
+  field.placeholder = 'Find in highlights';
+  field.spellcheck = false;
+  field.autocomplete = 'off';
+  field.setAttribute('aria-label', field.placeholder);
+  const count = el('span', 'sea-find-count');
+  count.setAttribute('aria-live', 'polite');
+  const before = button('', 'Previous match', () => hop(-1));
+  before.className = 'sea-find-step before';
+  const after = button('', 'Next match', () => hop(1));
+  after.className = 'sea-find-step';
+  const cross = button('', 'Close find', () => shut());
+  cross.className = 'sea-find-shut';
+  for (const one of [glass, before, after, cross]) one.append(el('span', 'icon'));
+  const rest = el('div', 'sea-find-rest');
+  rest.append(field, count, before, after, cross);
+  finding.append(glass, rest);
+  let hits = []; // the stops that match, in order
+  let at = -1; // which of them has been gone to
+  const tell = () => {
+    const sought = field.value.trim();
+    count.textContent = !sought ? '' : !hits.length ? 'No matches' : at < 0 ? hits.length.toLocaleString('en-US') : `${at + 1} of ${hits.length.toLocaleString('en-US')}`;
+    before.disabled = after.disabled = !hits.length;
+    seaSought = finding.classList.contains('open') ? { words: field.value, at } : null;
+  };
+  /** Marks what matches the words typed, and dims the lines that do not. */
+  const sift = () => {
+    const sought = field.value.trim().replace(/\s+/g, ' ');
+    const like = sought && new RegExp('(' + sought.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + ')', 'gi');
+    hits[at]?.node.classList.remove('now');
+    hits = [];
+    at = -1;
+    for (const stop of stops) {
+      let any = false;
+      for (const [node, said] of stop.parts) {
+        const pieces = like ? said.split(like) : [said];
+        if (pieces.length === 1) {
+          if (node.childElementCount) node.textContent = said;
+          continue;
+        }
+        any = true;
+        node.replaceChildren(...pieces.map((piece, i) => (i % 2 ? el('mark', 'sea-hit', piece) : piece)));
+      }
+      stop.node.classList.toggle('hit', any);
+      if (any) hits.push(stop);
+    }
+    made.classList.toggle('finding', Boolean(sought));
+    tell();
+  };
+  /** Brings a match to the middle of the window, large enough to read. */
+  const bring = (node) => {
+    // (Where it is on the sheet is worked out from where it is drawn now, which may be part
+    // of the way through an earlier move.)
+    const drawn = new DOMMatrix(getComputedStyle(sheet).transform);
+    const frame = made.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const k = view.k < SEA.read ? 1 : view.k;
+    sheet.classList.add('easing');
+    view.k = k;
+    view.x = made.clientWidth / 2 - ((box.left + box.width / 2 - frame.left - drawn.e) / drawn.a) * k;
+    view.y = made.clientHeight / 2 - ((box.top + box.height / 2 - frame.top - drawn.f) / drawn.d) * k;
+    put();
+    clearTimeout(bring.wait);
+    bring.wait = setTimeout(() => sheet.classList.remove('easing'), 220);
+  };
+  /** Goes to the next match (or the one before). The first gone to is one in sight, if any is. */
+  const hop = (step) => {
+    if (!hits.length) return;
+    hits[at]?.node.classList.remove('now');
+    if (at < 0) {
+      const frame = made.getBoundingClientRect();
+      const seen = hits.findIndex(({ node }) => {
+        const box = node.getBoundingClientRect();
+        return box.top >= frame.top && box.bottom <= frame.bottom && box.left >= frame.left && box.right <= frame.right;
+      });
+      at = seen < 0 ? (step > 0 ? 0 : hits.length - 1) : seen;
+    } else at = (at + step + hits.length) % hits.length;
+    hits[at].node.classList.add('now');
+    bring(hits[at].aim); // (a block's heading is as wide as the block: its name is what is gone to)
+    tell();
+  };
+  const seek = () => {
+    finding.classList.add('open');
+    tell();
+    field.select();
+  };
+  const shut = () => {
+    if (!finding.classList.contains('open')) return;
+    finding.classList.remove('open');
+    field.value = '';
+    sift();
+    field.blur();
+  };
+  field.addEventListener('input', sift);
+  field.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    hop(e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1);
+  });
+  seaFind = { open: seek, close: shut, on: () => finding.classList.contains('open') };
+  // Come back from reading a match, find is as it was left: the words, and which match.
+  if (seaSought?.words.trim()) {
+    const { words, at: was } = seaSought;
+    finding.classList.add('open');
+    field.value = words;
+    sift();
+    if (hits[was]) (at = was), hits[at].node.classList.add('now');
+    tell();
+    setTimeout(() => made.isConnected && field.focus(), 0);
+  }
+  made.append(sheet, finding, zoom);
+
+  // The blocks are set out once they can be measured: in rows, as wide together as makes
+  // the whole sheet about the shape of a window.
+  const lay = () => {
+    const sizes = isles.map((isle) => ({ isle, w: isle.offsetWidth, h: isle.offsetHeight }));
+    const area = sizes.reduce((sum, { w, h }) => sum + (w + SEA.gap) * (h + SEA.gap), 0);
+    const wide = Math.max(Math.sqrt(area * 1.6), ...sizes.map(({ w }) => w));
+    let x = 0;
+    let y = 0;
+    let tall = 0;
+    bounds = { w: 0, h: 0 };
+    for (const { isle, w, h } of sizes) {
+      if (x && x + w > wide) {
+        x = 0;
+        y += tall + SEA.gap;
+        tall = 0;
+      }
+      isle.style.left = x + 'px';
+      isle.style.top = y + 'px';
+      x += w + SEA.gap;
+      tall = Math.max(tall, h);
+      bounds.w = Math.max(bounds.w, x - SEA.gap);
+    }
+    bounds.h = y + tall;
+  };
+  const fit = () => (least = Math.max(0.05, Math.min(SEA.least, (made.clientWidth - SEA.side * 2) / bounds.w, (made.clientHeight - SEA.head - SEA.foot) / bounds.h)));
+  let laid = false;
+  const watch = new ResizeObserver(() => {
+    if (!made.isConnected) return watch.disconnect();
+    if (!made.clientWidth) return;
+    if (!laid) lay();
+    laid = true;
+    fit();
+    put();
+  });
+  watch.observe(made);
+  document.fonts?.ready.then(() => made.isConnected && (lay(), fit(), put())); // (a face that comes late changes how tall the blocks are)
+
+  made.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const box = made.getBoundingClientRect();
+      if (e.ctrlKey) return scale(view.k * Math.exp(-e.deltaY * 0.01), e.clientX - box.left, e.clientY - box.top); // a pinch
+      view.x -= e.deltaX;
+      view.y -= e.deltaY;
+      put();
+    },
+    { passive: false },
+  );
+  // Dragged with the pointer, the sheet comes with it; a press that goes nowhere is a click.
+  let drag = null;
+  let dragged = false;
+  made.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.sea-zoom, .sea-find')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: { ...view }, moved: false };
+  });
+  made.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      made.setPointerCapture(drag.id);
+      made.classList.add('panning');
+    }
+    view.x = drag.at.x + e.clientX - drag.x;
+    view.y = drag.at.y + e.clientY - drag.y;
+    put();
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) {
+      made.classList.remove('panning');
+      dragged = true;
+      setTimeout(() => (dragged = false), 0);
+    }
+    drag = null;
+  };
+  made.addEventListener('pointerup', drop);
+  made.addEventListener('pointercancel', drop);
+  // (The click that ends a drag opens nothing.)
+  made.addEventListener('click', (e) => dragged && (e.stopPropagation(), e.preventDefault()), true);
+  return made;
 }
 
 // ---------- the Collections page ----------
@@ -2498,6 +2966,7 @@ function drawShelf() {
   if (tab.home) return $('shelf-body').replaceChildren(...home());
   if (tab.shelves) return $('shelf-body').replaceChildren(...shelves());
   if (tab.settings) return $('shelf-body').replaceChildren(settings());
+  if (tab.lights) return $('shelf-body').replaceChildren(lightsPage());
   if (!tab.tools) {
     const list = items.filter(tab.test);
     if (!list.length && tab.empty) return $('shelf-body').replaceChildren(begin(tab.empty)); // (a quotation, and what the page is for)
@@ -2515,8 +2984,7 @@ function showLibrary() {
   open = null;
   drawShelf(); // how far you got shows on the shelf
   wear();
-  window.api.watchPointer(false);
-  reveal(true, false);
+  shy(Boolean(tab.lights)); // (back on the sheet of highlights, the bar stays out of sight)
   document.body.dataset.screen = 'library';
   $('reading').hidden = true;
   $('library').hidden = false;
@@ -4364,6 +4832,18 @@ async function openLights() {
     return row;
   });
   if (!rows.length) list.append(el('p', 'finder-none', `Nothing is highlighted in this ${kind} yet.`));
+  // Under the list, the way to all of them at once: this one's sheet of highlights.
+  if (rows.length) {
+    const all = el('button', 'lights-all', 'View all');
+    all.type = 'button';
+    all.append(el('span', 'icon'));
+    all.addEventListener('click', () => {
+      const item = open;
+      closeLights();
+      showLights(item);
+    });
+    node.append(all);
+  }
   let at = -1; // the row marked: the one Return goes to
   const mark = (index, show) => {
     rows[at]?.classList.remove('on');
@@ -4425,6 +4905,15 @@ let zone = 'none'; // where the pointer is: 'top', 'foot' or 'none'
     panel, the highlights or the contents hang from it. */
 function settle() {
   if (open) reveal(Boolean(panel || menu || finder || lister) || zone === 'top', zone === 'foot');
+  else if (tab.lights) reveal(zone === 'top', false);
+}
+
+/** The sheet of highlights has the whole window as a book has, and its bar keeps out of
+    sight in the same way (`on`); on the library's other pages the bar is always there. */
+function shy(on) {
+  zone = 'none';
+  window.api.watchPointer(on);
+  reveal(!on, false);
 }
 
 window.api.onPointer((now) => {
@@ -5959,6 +6448,14 @@ function settings() {
     sync();
     if (moved.why) window.api.library.notify(moved.why);
   });
+  // The day's goal: what it is, and beside that the button that opens its dialog.
+  const aimed = el('button', 'set-button', 'Change…');
+  aimed.type = 'button';
+  aimed.addEventListener('click', openGoal);
+  const aims = el('span', 'set-value');
+  syncs.push(() => (aims.textContent = span(goal * 60)));
+  const aim = el('div', 'set-buttons');
+  aim.append(aims, aimed);
   const places = el('div', 'set-buttons');
   places.append(reveal, mover);
 
@@ -6183,6 +6680,7 @@ function settings() {
       null,
       row('Books', text('reading', READINGS)),
       row('Articles', text('readingArticles', READINGS)),
+      row('Daily goal', aim),
     ),
     minds,
     foot,
@@ -6201,7 +6699,8 @@ for (const button of document.querySelectorAll('#rail [data-tab]')) {
 
 // A newer version: asked after when the window opens and a few times a day while it stays
 // open (the main process asks GitHub once a day at most). When there is one, a row over
-// Settings says so, and opens the page to get it from.
+// Settings says so. Pressed, it gets the newer version here in the app, saying how much has
+// come; once it is all here the row reads "Restart to update", and pressed again it does.
 /** What changed in each version, in a dialog: the newest first, each under its number and
     its day, as the notes the app carries have them (a part begins "## 0.2.4 - 2026-12-07"). */
 async function showNews() {
@@ -6240,17 +6739,44 @@ async function showNews() {
   list.focus();
 }
 
+let updateTo = ''; // the newer version there is, if there is one
+let updateStage = { state: 'idle' }; // how far getting it has come (preload.js: update.stage)
+function drawUpdate() {
+  const row = $('rail-update');
+  const { state, part = 0 } = updateStage;
+  const words = state === 'fetching' ? `Downloading ${Math.floor(part * 100)}%` : state === 'preparing' ? 'Preparing update' : state === 'ready' ? 'Restart to update' : `Update to ${updateTo}`;
+  row.hidden = !updateTo && state === 'idle';
+  row.dataset.state = state;
+  row.setAttribute('aria-label', words);
+  row.querySelector('.tab-name').textContent = words;
+  if (wide) delete row.dataset.tip; // (slim, its name is its tip, as a tab's is)
+  else row.dataset.tip = words;
+  // Slim, the tip is where how much has come is read: it is shown while the pointer stays on
+  // the row that was pressed, and says each step as it comes.
+  if (!wide && row.matches(':hover') && (state !== 'idle' || tipFor === row)) {
+    clearTimeout(tipWait);
+    tipFor = row;
+    showTip(row);
+  }
+}
 async function offerUpdate() {
   const version = await window.api.update.newer().catch(() => '');
-  const row = $('rail-update');
-  if (!version === row.hidden) return;
-  row.hidden = !version;
-  if (!version) return;
-  row.setAttribute('aria-label', `Update to ${version}`);
-  row.querySelector('.tab-name').textContent = `Update to ${version}`;
-  drawRail(); // (slim, its name is its tip, as a tab's is)
+  if (version === updateTo) return;
+  updateTo = version;
+  drawUpdate();
 }
-$('rail-update').addEventListener('click', () => window.api.update.get());
+$('rail-update').addEventListener('click', () => {
+  if (updateStage.state === 'ready') window.api.update.restart();
+  else if (updateStage.state === 'idle') window.api.update.get();
+});
+window.api.update.onStage((stage) => {
+  updateStage = stage;
+  drawUpdate();
+});
+window.api.update.stage().then((stage) => {
+  updateStage = stage;
+  drawUpdate();
+});
 $('rail-feedback').addEventListener('click', () => window.api.feedback());
 offerUpdate();
 setInterval(offerUpdate, 6 * 60 * 60 * 1000);
@@ -6277,7 +6803,12 @@ window.addEventListener('keydown', (e) => {
     choices[at < 0 ? (step > 0 ? 0 : choices.length - 1) : (at + step + choices.length) % choices.length].focus();
     return;
   }
-  // Command-F finds in what is being read.
+  // Command-F finds on the sheet of highlights,
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && tab.lights && !open && !dialog && seaFind) {
+    e.preventDefault();
+    return seaFind.open();
+  }
+  // or in what is being read.
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && book && !dialog) {
     e.preventDefault();
     return openFind();
@@ -6300,6 +6831,8 @@ window.addEventListener('keydown', (e) => {
   else if (lister) closeLights(); // or the list of highlights,
   else if (talk) closeChat(); // or the chat,
   else if (open) showLibrary(); // or what is being read,
+  else if (tab.lights && seaFind?.on()) seaFind.close(); // or the sheet's find,
+  else if (tab.lights) leaveLights(); // or the sheet of highlights,
   else if (palette) (palette = null), gliding(drawShelf); // or puts the colours away
 });
 

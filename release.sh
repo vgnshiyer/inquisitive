@@ -6,7 +6,9 @@
 # then sent to Apple to be notarized, and the ticket is stapled to it. It is put in a disk
 # image beside a shortcut to Applications, and the image is signed, notarized and stapled too.
 # What comes out is dist/Inquisitive-<version>-arm64.dmg, which opens on another Mac with no
-# warning, and beside it dist/Inquisitive-<version>-notes.md: what the release says on GitHub,
+# warning; dist/Inquisitive-<version>-arm64.zip, the same app zipped, which is what an app
+# already installed fetches to update itself (main.js), so a release carries both, under those
+# names; and beside them dist/Inquisitive-<version>-notes.md: what the release says on GitHub,
 # made from this version's entry in CHANGELOG.md (the same words the app shows under "What's
 # new"), with how to install it and the image's checksum. A version with no entry there is
 # not released.
@@ -27,6 +29,7 @@ identity="$(security find-identity -v -p codesigning | awk '/Developer ID Applic
 version="$(node -p "require('./package.json').version")"
 app="dist/Inquisitive-darwin-arm64/Inquisitive.app"
 image="dist/Inquisitive-$version-arm64.dmg"
+zipped="dist/Inquisitive-$version-arm64.zip"
 notes="dist/Inquisitive-$version-notes.md"
 
 # What the release says, from this version's entry in CHANGELOG.md: its opening line, how to
@@ -85,6 +88,11 @@ notarize dist/Inquisitive.zip
 rm dist/Inquisitive.zip
 xcrun stapler staple "$app"
 
+# The app as an installed one fetches it to update itself: zipped once it carries its ticket.
+echo "Zipping the app"
+rm -f "$zipped"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$zipped"
+
 echo "Making the disk image"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -102,6 +110,7 @@ xcrun stapler staple "$image"
 spctl -a -t exec -vv "$app"
 spctl -a -t open --context context:primary-signature -vv "$image"
 echo "Made $image"
+echo "Made $zipped"
 shasum -a 256 "$image"
 release_notes "$(shasum -a 256 "$image" | awk '{ print $1 }')" > "$notes"
 echo "Made $notes"

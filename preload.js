@@ -20,12 +20,18 @@ contextBridge.exposeInMainWorld('api', {
     move: (into) => ipcRenderer.invoke('settings:move', into),
   },
 
-  // A newer version of the app: whether there is one, and where it and its notes are.
+  // A newer version of the app: whether there is one, getting it, and its notes.
   update: {
     /** The newer version's number ('0.2.4'), or '' when this is the latest (or nobody could be asked). */
     newer: () => ipcRenderer.invoke('update:newer'),
-    /** Open the page the latest release is downloaded from, in the browser. */
+    /** Get the newer version, here in the app; where that cannot be done, the page it is downloaded from opens in the browser. */
     get: () => ipcRenderer.send('update:get'),
+    /** How far getting it has come: { state: 'idle' }, { state: 'fetching', version, part } (part from 0 to 1), { state: 'preparing', version } or { state: 'ready', version }. */
+    stage: () => ipcRenderer.invoke('update:stage'),
+    /** Hear of it as it comes along: (stage). */
+    onStage: (hear) => ipcRenderer.on('update:stage', (event, stage) => hear(stage)),
+    /** Quit, and open the newer version in this one's place (once it is 'ready'). */
+    restart: () => ipcRenderer.send('update:restart'),
     /** What changed in each version up to this one, the newest first, as the app carries it (Markdown). */
     notes: () => ipcRenderer.invoke('update:notes'),
   },

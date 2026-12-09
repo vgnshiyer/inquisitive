@@ -381,27 +381,28 @@ body[data-screen='reading'] #rail-toggle {
   display: none;
 }
 
-/* While reading, the bar lies over the top of the page and keeps out of sight until the
-   pointer comes up to it (app.js marks the body), or the keyboard reaches one of its buttons. */
-body[data-screen='reading'] #top {
+/* While reading, and on the sheet of highlights, the bar lies over the top of the page and
+   keeps out of sight until the pointer comes up to it (app.js marks the body), or the
+   keyboard reaches one of its buttons. */
+body:is([data-screen='reading'], [data-view='highlights']) #top {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
-body[data-screen='reading'][data-bar='shown'] #top,
-body[data-screen='reading'] #top:focus-within {
+body:is([data-screen='reading'], [data-view='highlights'])[data-bar='shown'] #top,
+body:is([data-screen='reading'], [data-view='highlights']) #top:focus-within {
   opacity: 1;
 }
 
 /* The mist comes and goes with it. (It is not inside the bar, because a thing that is fading
    cannot blur what is behind it: it would show only the wash until it had quite arrived.) */
-body[data-screen='reading'] #mist {
+body:is([data-screen='reading'], [data-view='highlights']) #mist {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
-body[data-screen='reading'][data-bar='shown'] #mist,
-body[data-screen='reading']:has(#top:focus-within) #mist {
+body:is([data-screen='reading'], [data-view='highlights'])[data-bar='shown'] #mist,
+body:is([data-screen='reading'], [data-view='highlights']):has(#top:focus-within) #mist {
   opacity: 1;
 }
 
@@ -420,6 +421,16 @@ body[data-screen='reading']:has(#top:focus-within) #mist {
 #crumbs .step:hover {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* (The step back from the sheet of highlights can be a book's name: it gives way as the
+   name of what is being read does.) */
+#crumbs .step.long {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #crumbs .sep {
@@ -742,13 +753,13 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   mask: center / contain no-repeat;
 }
 
-.tab[data-tab='home'] .icon { mask-image: url(icons/home-2-linear.svg); }
+.tab[data-tab='home'] .icon { mask-image: url(icons/home-linear.svg); }
 .tab[data-tab='library'] .icon { mask-image: url(icons/book-minimalistic-linear.svg); }
 .tab[data-tab='finished'] .icon { mask-image: url(icons/check-circle-linear.svg); }
 .tab[data-tab='collections'] .icon { mask-image: url(icons/library-linear.svg); }
 .tab[data-tab='settings'] .icon { mask-image: url(icons/settings-minimalistic-linear.svg); }
 
-.tab[data-tab='home'][aria-current='true'] .icon { mask-image: url(icons/home-2-bold.svg); }
+.tab[data-tab='home'][aria-current='true'] .icon { mask-image: url(icons/home-bold.svg); }
 .tab[data-tab='library'][aria-current='true'] .icon { mask-image: url(icons/book-minimalistic-bold.svg); }
 .tab[data-tab='finished'][aria-current='true'] .icon { mask-image: url(icons/check-circle-bold.svg); }
 .tab[data-tab='collections'][aria-current='true'] .icon { mask-image: url(icons/library-bold.svg); }
@@ -787,6 +798,20 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
 
 #rail-update .icon {
   mask-image: url(icons/download-minimalistic-linear.svg);
+}
+
+/* While it is being fetched and made ready there is nothing to press; once it is here, the
+   row is the one that restarts into it. */
+#rail-update:is([data-state='fetching'], [data-state='preparing']) {
+  cursor: default;
+}
+
+#rail-update:is([data-state='fetching'], [data-state='preparing']):hover {
+  background: none;
+}
+
+#rail-update[data-state='ready'] .icon {
+  mask-image: url(icons/restart-linear.svg);
 }
 
 #rail-update::after {
@@ -998,9 +1023,9 @@ body[data-view='home'] #shelf-head {
 
 /* ---------- Home's tiles ---------- */
 /* Home is a page of tiles, four across: each a panel of its own. The largest, what you had
-   open last, is two across and two down; the week's reading and a short list stand beside
-   it, and under those one of your highlights, two across. What is left over is set two
-   across, or the whole way (app.js says which). In a narrow window they are two across. */
+   open last, is two across and two down; the week's reading stands beside it, two across,
+   and under that one of your highlights, as wide. What is left over is set two across, or
+   the whole way (app.js says which). In a narrow window they are two across. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1042,7 +1067,7 @@ body[data-view='home'] #shelf-head {
 }
 
 /* With a list under them, the tiles keep a height of their own and the list takes what
-   height the window has left (two lists stand side by side and share it). */
+   height the window has left (of two lists, one under the other, the second takes it). */
 .tiles-page {
   display: flex;
   flex-direction: column;
@@ -1057,17 +1082,18 @@ body[data-view='home'] #shelf-head {
 }
 
 .tiles-rest {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  flex-direction: column;
   gap: var(--gap);
 }
 
-@media (max-width: 900px) {
-  .tiles-rest {
-    grid-auto-flow: row;
-  }
+.tiles-rest > .tile {
+  flex: none;
+}
+
+.tiles-rest > .tile:last-child {
+  flex: 1 0 auto;
 }
 
 /* A tile's name, at its head; and, in the week's, what is said across from it. */
@@ -1113,7 +1139,7 @@ body[data-view='home'] #shelf-head {
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
   min-height: 56px;
   max-height: 132px; /* (in a tall tile the bars are taller, to a point) */
   margin-top: auto;
@@ -1130,10 +1156,9 @@ body[data-view='home'] #shelf-head {
 }
 
 .week-bars i {
-  width: 100%;
-  max-width: 22px;
-  height: max(2px, calc(var(--share, 0) * (100% - 20px))); /* its share of the room over the letters */
-  border-radius: 2px;
+  width: 100%; /* (as wide as its day, so that the seven fill the tile) */
+  height: max(2px, calc(var(--share, 0) * (100% - 32px))); /* its share of the room over the letters and the dots */
+  border-radius: 4px;
   background: color-mix(in srgb, var(--ink) 18%, transparent);
 }
 
@@ -1153,6 +1178,106 @@ body[data-view='home'] #shelf-head {
 
 .week-bars .today b {
   color: var(--ink);
+}
+
+/* Under each day's letter, a dot if the day's goal was met on it. Beside the week, today: a
+   ring that fills towards the goal, with how long today in its middle and the goal under
+   it. The two are one button, which opens the dialog that sets the goal: pointed at, the
+   goal is in the ink. */
+.week-bars em {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.week-bars em.met {
+  background: var(--ink);
+}
+
+.tile.week {
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+}
+
+.week-now {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+}
+
+.week-now .tile-label {
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.week-now:hover .tile-label {
+  color: var(--ink);
+}
+
+.week-now:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 0;
+}
+
+.week-rest {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.goal {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+
+.goal-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+
+.goal-ring circle {
+  fill: none;
+  stroke-width: 8;
+}
+
+.goal-ring .ring-done {
+  stroke: var(--ink);
+}
+
+.goal-now {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.goal-count {
+  font: var(--title-weight) 24px / 1 var(--font-title);
+  letter-spacing: -0.01em;
+}
+
+.goal-unit {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
 }
 
 /* What you had open last: a tile in the ink, written in the panel's colour: dark where the
@@ -1806,15 +1931,50 @@ body[data-view='collections'] .card-shelf {
   background: var(--rule);
 }
 
-/* One of your highlights, on Home, in a tile two across: the words, washed with their colour
-   as they are on the page (.lights-words); a note written on them; and at the tile's foot
-   what they are from, with an arrow. The whole of it is a button: it opens the book there. */
+/* One of your highlights, on Home, in a tile two across. At its head, its name, and across
+   from it the way to all of them. The rest of it is a button, which opens the book there:
+   the words, washed with their colour as they are on the page (.lights-words); a note
+   written on them; and at the tile's foot what they are from, with an arrow. */
 .recall {
   transition: background-color 0.16s ease;
 }
 
-.recall:hover {
+.recall:has(.recall-open:hover) {
   background: color-mix(in srgb, var(--ink) 3%, var(--panel));
+}
+
+.recall-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.recall-all {
+  flex: none;
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  transition: color 0.16s ease;
+}
+
+.recall-all:hover {
+  color: var(--ink);
+}
+
+.recall-open:focus-visible,
+.recall-all:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .recall-quote {
@@ -1856,8 +2016,8 @@ body[data-view='collections'] .card-shelf {
   mask: url(icons/arrow-right-up-linear.svg) center / contain no-repeat;
 }
 
-.recall:hover .recall-from,
-.recall:focus-visible .recall-from {
+.recall-open:hover .recall-from,
+.recall-open:focus-visible .recall-from {
   color: var(--ink);
 }
 
@@ -2220,6 +2380,8 @@ body[data-view='collections'] .card-shelf {
 .menu-icon[data-icon='tick'] { mask-image: url(icons/check-linear.svg); }
 .menu-icon[data-icon='files'] { mask-image: url(icons/folder-with-files-bold.svg); }
 .menu-icon[data-icon='pen'] { mask-image: url(icons/pen-bold.svg); }
+.menu-icon[data-icon='details'] { mask-image: url(icons/info-circle-bold.svg); }
+.menu-icon[data-icon='lights'] { mask-image: url(icons/highlighter-bold.svg); }
 .menu-icon[data-icon='usage'] { mask-image: url(icons/chart-2-bold.svg); }
 .menu-icon[data-icon='leave'] { mask-image: url(icons/logout-2-bold.svg); }
 .menu-icon[data-icon='dots'] { mask-image: url(icons/menu-dots-bold.svg); }
@@ -2656,8 +2818,37 @@ body[data-view='collections'] .card-shelf {
   outline: none;
 }
 
+/* Find's list runs to its panel's sides and foot, and up to its field, in the same way as
+   the list of highlights below. */
+.finder:not(.lights) {
+  padding: 6px 0 0;
+  overflow: hidden;
+}
+
+.finder:not(.lights) .finder-head {
+  margin: 0 6px;
+}
+
+/* (With nothing looked for yet there is no list, and the room under the field is the panel's.) */
+.finder:not(.lights):has(> .finder-list[hidden]) {
+  padding-bottom: 6px;
+}
+
+.finder:not(.lights) .finder-list {
+  margin-top: 0;
+  padding: 6px;
+}
+
+/* The list runs to the panel's own edges, as a long menu's does: the room around the rows
+   is the list's, and scrolls with them, so that nothing is cut short of the top or the foot. */
+.lights {
+  padding: 0;
+  overflow: hidden;
+}
+
 .lights .finder-list {
   margin-top: 0;
+  padding: 6px;
 }
 
 .lights .finder-none {
@@ -2685,6 +2876,338 @@ body[data-view='collections'] .card-shelf {
 .lights-note {
   margin-top: 5px;
   white-space: pre-line;
+}
+
+/* Under the list, the way to this one's sheet of highlights. */
+.lights-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 12px);
+  margin: 0 6px;
+  padding: 9px 8px 10px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  outline: none;
+  background: none;
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  text-align: left;
+}
+
+.lights-all:hover,
+.lights-all:focus-visible {
+  color: var(--ink);
+}
+
+.lights-all .icon {
+  width: 14px;
+  height: 14px;
+  mask-image: url(icons/arrow-right-up-linear.svg);
+}
+
+/* ---------- the sheet of highlights ---------- */
+/* All that is highlighted, on one sheet far larger than the window, which shows a part of
+   it. The sheet has the whole window, as a book has: the rail slides away, the page's panel
+   fills the window under the bar, and the bar says where you are and the way back. The
+   sheet is moved and scaled by one transform (app.js). */
+body[data-view='highlights'] {
+  --rail-width: 0px;
+  --rail-gap: 0px;
+}
+
+body[data-view='highlights'] #rail {
+  padding-right: 0;
+  padding-left: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: padding var(--slide), opacity var(--slide), visibility 0s 0.22s;
+}
+
+body[data-view='highlights'] :is(#rail-toggle, #library-tools) {
+  display: none;
+}
+
+body[data-view='highlights'] #library {
+  padding-top: 0;
+}
+
+.shelf:has(.sea) {
+  position: relative;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.shelf:has(.sea) #shelf-head {
+  display: none;
+}
+
+.sea {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sea.panning,
+.sea.panning button {
+  cursor: grabbing;
+}
+
+.sea-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.sea-sheet.easing {
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A block: a thing's name, who wrote it and how many highlights, and under those its marked
+   lines in columns, bare: each as it is on the page, in its own colour. */
+.isle {
+  position: absolute;
+  width: calc(var(--cols, 1) * 256px + (var(--cols, 1) - 1) * 36px);
+}
+
+.isle-name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--title-weight) 22px / 1.2 var(--font-title);
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.isle-by {
+  margin: 6px 0 0;
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+}
+
+.isle-all {
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.isle-all:hover {
+  color: var(--ink);
+}
+
+.isle-lines {
+  margin-top: 20px;
+  column-count: var(--cols, 1);
+  column-gap: 36px;
+}
+
+.isle-line {
+  display: block;
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 15px / 1.65 var(--font-title);
+  text-align: left;
+  break-inside: avoid;
+}
+
+.isle-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
+}
+
+.isle-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--soft);
+  font: 400 calc(var(--text-size) - 1px) / 1.45 var(--font);
+  white-space: pre-line;
+}
+
+.isle-name:focus-visible,
+.isle-line:focus-visible,
+.sea-zoom button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* In the sheet's corner: smaller, how large it is now, larger. */
+.sea-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--panel)); /* (not see-through: the sheet passes under it) */
+  cursor: default;
+}
+
+.sea-zoom button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--soft);
+}
+
+.sea-zoom button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.sea-zoom button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.sea-zoom .sea-size {
+  min-width: 52px;
+  color: var(--ink);
+  font-size: calc(var(--text-size) - 1px);
+}
+
+/* Find, beside it: a glass, which opens into a field, how many match (or which of them this
+   is), the match before and the next, and a cross. */
+.sea-find {
+  position: absolute;
+  right: 138px; /* clear of the zoom control: its 114px, and 8px between */
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--panel));
+  cursor: default;
+}
+
+.sea-find-rest {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.sea-find.open .sea-find-rest {
+  display: flex;
+}
+
+.sea-find button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--soft);
+}
+
+.sea-find button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.sea-find button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.sea-find button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.sea-find .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sea-find-glass .icon { mask-image: url(icons/magnifier-linear.svg); }
+.sea-find-step .icon { mask-image: url(icons/alt-arrow-down-linear.svg); }
+.sea-find-step.before .icon { transform: rotate(180deg); }
+.sea-find-shut .icon { width: 14px; height: 14px; mask-image: url(icons/close-linear.svg); }
+
+.sea-find .sea-find-shut:hover {
+  background: var(--hover);
+}
+
+.sea-find-field {
+  width: 196px;
+  height: 28px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.sea-find-field::placeholder {
+  color: var(--muted);
+}
+
+.sea-find-count {
+  flex: none;
+  margin: 0 4px 0 8px;
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  white-space: nowrap;
+}
+
+.sea-find-count:empty {
+  display: none;
+}
+
+/* While something is looked for, the lines it is not in dim where they stand; the words
+   that match are marked with the ink, lightly, and in full in the match gone to. */
+.isle-line {
+  transition: opacity 0.16s ease;
+}
+
+.sea.finding .isle-line:not(.hit) {
+  opacity: 0.22;
+}
+
+.sea-hit {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  color: inherit;
+}
+
+.now .sea-hit {
+  background: var(--ink);
+  color: var(--panel);
 }
 
 /* Settings: a page as wide as any other, in one column of parts, each under its name and a
@@ -2745,6 +3268,10 @@ body[data-view='collections'] .card-shelf {
 .set-value {
   margin-left: 8px;
   color: var(--muted);
+}
+
+.set-buttons > .set-value {
+  margin: 0 4px 0 0; /* (what a button changes, said before the button) */
 }
 
 .set-number {
@@ -5751,6 +6278,7 @@ body.chat-sizing {
   width: 24px;
   height: 24px;
   margin-left: auto;
+  border-radius: 50%; /* (a circle, as the other crosses are when pointed at) */
 }
 
 /* (On the chip the button's fill is a step of ink, for Light's cream is the form's own colour.) */

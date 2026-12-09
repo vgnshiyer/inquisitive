@@ -1,5 +1,7 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, screen, shell } = require('electron');
+const { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeTheme, net, screen, shell } = require('electron');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const library = require('./library.js');
@@ -160,9 +162,111 @@ ipcMain.handle('update:newer', async () => {
   const version = await latest();
   return version && older(app.getVersion(), version) ? version : '';
 });
-// The page the latest release is downloaded from, and the page of every release with what
-// changed in each, opened in the browser.
-ipcMain.on('update:get', () => !headless && shell.openExternal(RELEASES + '/latest'));
+// Getting the newer version, here in the app. A release carries the app zipped beside its disk
+// image; the zip is fetched (how much of it has come is told to the window as it comes), then
+// handed to the updater macOS apps of this kind have (Squirrel, through Electron), which
+// checks that it is signed as this app is, and puts it in this one's place when the app next
+// quits. "Restart to update" quits and opens the new one. Where any of it cannot be done (no
+// zip on the release, the connection lost, the app run from where it cannot be replaced), the
+// page the release is downloaded from is opened in the browser, as it always was.
+// (The updater fetches only from an address, so the fetched zip is given to it from this Mac
+// itself, at an address made for the one occasion. A test run fetches from nowhere unless
+// INQUISITIVE_RELEASES says where its stand-in for the releases is.)
+const testing = headless || Boolean(process.env.INQUISITIVE_LIBRARY);
+const FROM = testing ? process.env.INQUISITIVE_RELEASES || '' : RELEASES;
+let stage = { state: 'idle' }; // 'idle', 'fetching' (with part, 0 to 1), 'preparing' or 'ready'; with the version from 'fetching' on
+function tell(now) {
+  stage = now;
+  if (win) win.webContents.send('update:stage', stage);
+}
+/** Fetch what is at an address into a file, saying how much of it has come (0 to 1) as it comes. */
+const fetched = (url, into, heard) => new Promise((done, failed) => {
+  const request = net.request({ url });
+  let quiet = null; // (a connection that says nothing for a minute is given up)
+  const wait = () => (clearTimeout(quiet), (quiet = setTimeout(() => (request.abort(), failed(new Error('no answer'))), 60000)));
+  const stop = (error) => (clearTimeout(quiet), failed(error));
+  request.on('response', (response) => {
+    if (response.statusCode !== 200) return request.abort(), stop(new Error(`answered ${response.statusCode}`));
+    const whole = Number([response.headers['content-length']].flat()[0]) || 0;
+    const file = fs.createWriteStream(into);
+    let got = 0;
+    file.on('error', (error) => (request.abort(), stop(error)));
+    response.on('data', (chunk) => {
+      wait();
+      got += chunk.length;
+      file.write(chunk);
+      if (whole) heard(Math.min(1, got / whole));
+    });
+    response.on('end', () => (clearTimeout(quiet), file.end(() => (whole && got !== whole ? failed(new Error('cut short')) : done()))));
+    response.on('error', stop);
+    response.on('aborted', () => stop(new Error('cut short')));
+  });
+  request.on('error', stop);
+  wait();
+  request.end();
+});
+/** Hand a fetched zip of the app to the updater; done once it is ready to take this one's place. */
+const handed = (zip) => new Promise((done, failed) => {
+  const way = '/' + crypto.randomBytes(16).toString('hex');
+  const server = http.createServer((request, response) => {
+    if (request.url === way + '/latest') {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ url: `http://127.0.0.1:${server.address().port}${way}/Inquisitive.zip` }));
+    } else if (request.url === way + '/Inquisitive.zip') {
+      response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': fs.statSync(zip).size });
+      fs.createReadStream(zip).pipe(response);
+    } else {
+      response.writeHead(404);
+      response.end();
+    }
+  });
+  const heard = { 'update-downloaded': () => over(done), 'update-not-available': () => over(failed, new Error('nothing taken')), error: (error) => over(failed, error) };
+  const over = (then, value) => {
+    for (const [name, hear] of Object.entries(heard)) autoUpdater.removeListener(name, hear);
+    server.close();
+    then(value);
+  };
+  for (const [name, hear] of Object.entries(heard)) autoUpdater.on(name, hear);
+  server.on('error', (error) => over(failed, error));
+  server.listen(0, '127.0.0.1', () => {
+    try {
+      autoUpdater.setFeedURL({ url: `http://127.0.0.1:${server.address().port}${way}/latest` });
+      autoUpdater.checkForUpdates();
+    } catch (error) {
+      over(failed, error); // (an app that is not signed has no updater)
+    }
+  });
+});
+ipcMain.handle('update:stage', () => stage);
+ipcMain.on('update:get', async () => {
+  if (stage.state !== 'idle') return;
+  const version = await latest();
+  if (!version || !older(app.getVersion(), version) || !FROM) return;
+  const page = () => !headless && shell.openExternal(RELEASES + '/latest');
+  if (!app.isPackaged) return page(); // (run from source, there is no app to put it in the place of)
+  const folder = path.join(app.getPath('temp'), 'inquisitive-update');
+  const zip = path.join(folder, `Inquisitive-${version}.zip`);
+  try {
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(folder, { recursive: true });
+    tell({ state: 'fetching', version, part: 0 });
+    let said = 0;
+    await fetched(`${FROM}/download/v${version}/Inquisitive-${version}-arm64.zip`, zip, (part) => {
+      if (Math.floor(part * 100) === said) return; // (told once for each hundredth)
+      said = Math.floor(part * 100);
+      tell({ state: 'fetching', version, part });
+    });
+    tell({ state: 'preparing', version });
+    await handed(zip);
+    tell({ state: 'ready', version });
+  } catch {
+    tell({ state: 'idle' });
+    page();
+  } finally {
+    fs.rm(folder, { recursive: true, force: true }, () => {});
+  }
+});
+ipcMain.on('update:restart', () => stage.state === 'ready' && autoUpdater.quitAndInstall());
 // What changed in each version, as the app itself carries it (CHANGELOG.md): no one is asked.
 // (Were it ever not to be read, the page of releases is opened in its place.)
 ipcMain.handle('update:notes', () => {
