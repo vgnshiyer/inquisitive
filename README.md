@@ -10,7 +10,7 @@ articles in one place, opens them in a quiet reader, and lets you ask a model ab
 you are reading, using a subscription or key you already have.
 
 <p align="center">
-  <img src="docs/home-light.png" alt="Home in Inquisitive: the book to carry on with beside its cover, this week's reading time, one of your highlights, and what was added lately, with the collections in the sidebar" width="860">
+  <img src="docs/home-light.png" alt="Home in Inquisitive: the book to carry on with beside its cover, this week's reading against a daily goal, one of your highlights, what else you are reading, and what was added lately, with the collections in the sidebar" width="860">
 </p>
 
 ## What it does
