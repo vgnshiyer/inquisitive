@@ -1879,6 +1879,7 @@ body[data-view='collections'] .card-shelf {
 /* The colours a card can take: one for each collection (app.js says which), and 7, the
    plain one, for an item in no collection. */
 :root {
+  --underline: #d9463b; /* the red of an underline, whatever the page's colour */
   --hue-0: #86c05f;
   --hue-1: #9a82e6;
   --hue-2: #cfc650;
@@ -2868,9 +2869,20 @@ body[data-view='collections'] .card-shelf {
 }
 
 .lights-words {
+  border-radius: 2px; /* each line's corners a little rounded, as on the page */
   background: color-mix(in srgb, color-mix(in srgb, #000 var(--shade), var(--hue)) var(--wash), transparent);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* (What is underlined on the page is underlined here, in the same red: under each line a
+   line with round ends, which is a strip between two dots.) */
+.lights-words[data-hue='8'] {
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) left 0 bottom 0.1em / 2px 2px no-repeat,
+    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) right 0 bottom 0.1em / 2px 2px no-repeat,
+    linear-gradient(var(--underline), var(--underline)) left 1px bottom 0.1em / calc(100% - 2px) 2px no-repeat;
 }
 
 .lights-note {
@@ -4944,6 +4956,48 @@ body[data-screen='reading'] #mist {
 #page::highlight(light-2) { background-color: color-mix(in srgb, color-mix(in srgb, #000 var(--shade), var(--hue-2)) var(--wash), transparent); }
 #page::highlight(light-3) { background-color: color-mix(in srgb, color-mix(in srgb, #000 var(--shade), var(--hue-3)) var(--wash), transparent); }
 #page::highlight(light-5) { background-color: color-mix(in srgb, color-mix(in srgb, #000 var(--shade), var(--hue-5)) var(--wash), transparent); }
+/* (These colour only a highlight on a ground of its own, a boxed passage of the book's:
+   every other is drawn, with its corners rounded: #daubs, below.)
+   And one mark that is no wash: a red line under the words (app.js: UNDER), always this red. */
+#page::highlight(light-8) {
+  text-decoration: underline;
+  text-decoration-color: var(--underline);
+  text-decoration-thickness: 2px;
+  text-decoration-skip-ink: none; /* one unbroken line, as a pen draws it */
+  text-underline-offset: 0.2em;
+}
+
+/* The highlights, drawn (app.js: drawDaubs): behind the page's words, a box for each line of
+   a wash, its corners a little rounded, and for an underline a line with round ends. The
+   page is a layer of its own so that they lie on its paper and under its words; in a PDF,
+   where the words are laid unseen over a picture of the page, they lie over both. */
+#page {
+  position: relative;
+  isolation: isolate;
+}
+
+#daubs {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+#daubs.over-words {
+  z-index: 1;
+}
+
+.daub {
+  position: absolute;
+  border-radius: 2px;
+  background: color-mix(in srgb, color-mix(in srgb, #000 var(--shade), var(--hue)) var(--wash), transparent);
+}
+
+.daub[data-hue='8'] {
+  border-radius: 1px;
+  background: var(--underline);
+}
 
 /* A note on a highlight, in the margin beside it (app.js places it): small, in the app's own
    type, and on the left set against the text. Being written, it is in the ink. */
@@ -5030,6 +5084,34 @@ body[data-screen='reading'] #mist {
 
 .picker .swatch[aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--ink);
+}
+
+/* After the colours, the underline: Solar's underlined letter, in the red the line is drawn in.
+   It is a sign, not a dot of colour, so it is pointed at and marked as the signs after the
+   line are, by a wash behind it: a ring round a letter reads as a letter in a circle. */
+.swatch.ruled {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px;
+  background: none;
+  transition: background-color 0.12s ease;
+}
+
+.picker .swatch.ruled:hover,
+.picker .swatch.ruled[aria-pressed='true'] {
+  background: var(--hover);
+  box-shadow: none;
+}
+
+.swatch.ruled::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: var(--underline);
+  -webkit-mask: url(icons/text-underline-bold.svg) center / contain no-repeat;
+  mask: url(icons/text-underline-bold.svg) center / contain no-repeat;
 }
 
 .picker-line {

@@ -4243,11 +4243,23 @@ window.addEventListener('resize', closeFind);
 //
 // A highlight is kept as a place in its section's words (as find reads them: textOf), with
 // the words themselves, so that it can be found again should the place ever shift. They
-// are kept in a file of the item's own (library.js). On the page they are washed as find's
-// marks are, by stretches the stylesheet colours: nothing on the page is changed.
+// are kept in a file of the item's own (library.js). Nothing on the page is changed for
+// them: each is drawn behind its words, a line of it at a time, as a box with its corners
+// rounded, or for an underline a line with round ends (drawDaubs). The stylesheet's own way
+// of colouring a stretch (::highlight, as find's marks are) draws only square ones, so it
+// is kept for the one case the drawing cannot serve: words that stand on a ground of their
+// own (a boxed passage of the book's), which would hide what is drawn behind the page.
 
 const LIGHTS = [2, 0, 3, 5, 1]; // the colours a highlight can take, of the collections' (HUES): yellow, green, blue, pink, violet
+const UNDER = 8; // and one mark that is not a wash: a red line under the words (kept as the collections' Red)
+const MARKS = [...LIGHTS, UNDER]; // every way of marking, in the order the tray offers them
 const lit = new Map(); // for each highlight now on the page, its stretch of it
+const squared = new Set(); // those of them (by id) on a ground of their own, which the stylesheet colours
+let backed = new WeakMap(); // for an element of the page, whether it has a ground of its own
+const daubs = el('div'); // what is drawn behind the page's words: a box for each line of each highlight
+daubs.id = 'daubs';
+daubs.setAttribute('aria-hidden', 'true');
+let daubed = ''; // what is drawn there now, so that it is drawn again only when something has moved
 
 /** The words of a part on the page, worked out once (until its words arrive again). */
 function linesOf(root) {
@@ -4263,7 +4275,7 @@ const rootOf = (index) => (book.pdf ? book.parts[index].querySelector('.words') 
 
 /** Works out where one part's highlights are on the page. */
 function lightPart(index) {
-  for (const light of book.lights) if (light.section === index) lit.delete(light.id);
+  for (const light of book.lights) if (light.section === index) (lit.delete(light.id), squared.delete(light.id));
   const root = book.fetched.has(index) && rootOf(index);
   if (!root) return;
   const { text, nodes } = linesOf(root);
@@ -4271,8 +4283,26 @@ function lightPart(index) {
   for (const light of book.lights) {
     if (light.section !== index) continue;
     const at = spanOf(light, text);
-    if (at) lit.set(light.id, rangeOf(nodes, at[0], at[1]));
+    if (!at) continue;
+    const range = rangeOf(nodes, at[0], at[1]);
+    lit.set(light.id, range);
+    if (!book.pdf && onBacking(range.startContainer.parentElement, root)) squared.add(light.id);
   }
+}
+
+/** Whether an element of a part stands on a ground of its own: it or something round it,
+    short of the part itself, has a colour or a picture behind it. */
+function onBacking(from, root) {
+  for (let at = from; at && at !== root; at = at.parentElement) {
+    let has = backed.get(at);
+    if (has === undefined) {
+      const style = getComputedStyle(at);
+      has = style.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(style.backgroundColor);
+      backed.set(at, has);
+    }
+    if (has) return true;
+  }
+  return false;
 }
 
 /** Where a highlight's words are in its section's text: where it says they start and end;
@@ -4293,18 +4323,91 @@ function meeting(place) {
   return book.lights.filter((light) => light.section === place.section).map((light) => ({ light, at: spanOf(light, text) })).filter(({ at }) => at && at[0] < place.end && at[1] > place.start);
 }
 
-/** Shows the highlights: each colour's together. */
+/** Shows the highlights: they are drawn (drawDaubs, when the page is next laid out), but for
+    those on a ground of their own, which the stylesheet colours, each colour's together. */
 function paintLights() {
-  for (const hue of LIGHTS) {
+  for (const hue of MARKS) {
     const washed = new Highlight();
-    for (const light of book?.lights ?? []) if (light.hue === hue && lit.has(light.id)) washed.add(lit.get(light.id));
+    for (const light of book?.lights ?? []) if (light.hue === hue && squared.has(light.id)) washed.add(lit.get(light.id));
     CSS.highlights.set('light-' + hue, washed);
   }
+  layNotes();
+}
+
+/** The lines a stretch of the page's words lies on: a box for each, in the window, round
+    the words of the stretch that are on that line. (Its words are asked a text at a time:
+    asked whole, a stretch that takes in a whole paragraph answers with the paragraph's box.) */
+function daubLines(range, loose) {
+  const lines = [];
+  const piece = document.createRange();
+  const within = range.commonAncestorContainer;
+  const walk = document.createTreeWalker(within.nodeType === Node.TEXT_NODE ? within.parentNode : within, NodeFilter.SHOW_TEXT);
+  walk.currentNode = range.startContainer;
+  for (let node = range.startContainer; node; node = walk.nextNode()) {
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+    if (to > from) {
+      piece.setStart(node, from);
+      piece.setEnd(node, to);
+      for (const box of piece.getClientRects()) {
+        if (box.width < 0.5 || box.height < 1) continue;
+        // (It joins a line it stands on, where it meets what is there or all but: in a PDF
+        // the words of a line are set apart, each in its own place.)
+        const reach = loose ? box.height * 0.6 : 2;
+        const line = lines.find((one) => Math.min(one.bottom, box.bottom) - Math.max(one.top, box.top) > Math.min(one.bottom - one.top, box.height) / 2 && box.left <= one.right + reach && box.right >= one.left - reach);
+        if (!line) lines.push({ left: box.left, top: box.top, right: box.right, bottom: box.bottom });
+        else Object.assign(line, { left: Math.min(line.left, box.left), top: Math.min(line.top, box.top), right: Math.max(line.right, box.right), bottom: Math.max(line.bottom, box.bottom) });
+      }
+    }
+    if (node === range.endContainer) break;
+  }
+  return lines;
+}
+
+/** Draws the highlights behind the page's words (over them in a PDF, whose words are laid
+    unseen over a picture of the page): for a wash a box round each line of it, a little
+    wider than the words; for an underline a line under each. Read in pages, only what is on
+    the page in sight. Called whenever the page is laid out afresh (layNow). */
+function drawDaubs() {
+  const page = $('page');
+  const frame = page.getBoundingClientRect();
+  const half = (value) => Math.round(value * 2) / 2;
+  const drawn = [];
+  if (book) for (const light of book.lights) {
+    const range = lit.get(light.id);
+    if (!range || squared.has(light.id)) continue;
+    if (book.leaf) {
+      // (Read in pages, only the section in sight is on the page, and of it one page: a
+      // highlight wholly on another is passed by, without asking after each of its lines.)
+      if (light.section !== book.leaf.section) continue;
+      const about = range.getBoundingClientRect();
+      if (about.right < frame.left + 38 || about.left > frame.right - 38) continue;
+    }
+    for (const line of daubLines(range, Boolean(book.pdf))) {
+      if (book.leaf && (line.right < frame.left + 38 || line.left > frame.right - 38)) continue;
+      const high = line.bottom - line.top;
+      if (light.hue === UNDER) drawn.push([UNDER, half(line.left - frame.left), half(Math.min(line.top + high * 0.88, line.bottom - 2) - frame.top), half(line.right - line.left), 2]);
+      else drawn.push([light.hue, half(line.left - frame.left) - 2, half(line.top - frame.top), half(line.right - line.left) + 4, half(high)]);
+    }
+  }
+  const now = (book?.pdf ? 'over ' : '') + drawn.join(' ');
+  if (now === daubed && (daubs.parentNode === page || !drawn.length)) return;
+  daubed = now;
+  daubs.classList.toggle('over-words', Boolean(book?.pdf));
+  daubs.replaceChildren(...drawn.map(([hue, left, top, width, height]) => {
+    const daub = el('div', 'daub');
+    daub.dataset.hue = hue;
+    daub.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+    return daub;
+  }));
+  if (drawn.length && daubs.parentNode !== page) page.append(daubs); // (what the page holds is put in afresh for each thing opened)
 }
 
 /** Works out afresh every highlight on the page. */
 function relight() {
   lit.clear();
+  squared.clear();
+  backed = new WeakMap(); // (the page may be set anew, in other colours)
   if (book) for (const index of book.fetched.keys()) lightPart(index);
   paintLights();
   layNotes();
@@ -4423,18 +4526,19 @@ function openPicker(range, place, light, within) {
     });
     return made;
   };
-  const last = () => LIGHTS.find((hue) => String(hue) === localStorage.getItem('hue')) ?? LIGHTS[0];
+  const last = () => MARKS.find((hue) => String(hue) === localStorage.getItem('hue')) ?? LIGHTS[0];
   /** The highlight this is for: made now, in the colour last used, if it is yet to be. */
   const made = () => {
     getSelection().removeAllRanges();
     return light ?? addLight(place, last());
   };
-  for (const hue of LIGHTS) {
-    const swatch = el('button', 'swatch');
+  for (const hue of MARKS) {
+    const name = hue === UNDER ? 'Underline' : HUES[hue];
+    const swatch = el('button', hue === UNDER ? 'swatch ruled' : 'swatch');
     swatch.type = 'button';
     swatch.dataset.hue = hue;
-    swatch.dataset.tip = HUES[hue];
-    swatch.setAttribute('aria-label', HUES[hue]);
+    swatch.dataset.tip = name;
+    swatch.setAttribute('aria-label', name);
     swatch.setAttribute('aria-pressed', String(light?.hue === hue));
     swatch.addEventListener('click', () => {
       closePicker();
@@ -4542,6 +4646,7 @@ function layNotes() {
 
 function layNow() {
   cancelAnimationFrame(laying);
+  drawDaubs();
   const reading = $('reading');
   const frame = reading.getBoundingClientRect();
   // The column of text: the page, within its side margins.
@@ -4684,6 +4789,11 @@ function lookable(at) {
 const meant = (said) => String(said ?? '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
 
 const coming = new Map(); // the meanings being asked for, by their key: what hears each as it comes
+// What has been said of the words looked up since the app was opened, by where they stand
+// (what is read, the section, the place in it, and the words): looked up there again, they
+// are answered at once, in the same words. Only whole answers are kept, and none on disk.
+const meanings = new Map();
+const MOST_MEANT = 200; // of them: the oldest go first
 window.api.connections?.onSaid?.((key, said) => coming.get(key)?.(said));
 
 /** Asks the model in use what some words mean where they stand. Gives { text }, { error } or
@@ -4708,12 +4818,17 @@ function lookUp(range, at) {
   const words = wordsAt(at);
   const around = all.slice(Math.max(0, at.start - 600), at.end + 600).replace(/\s+/g, ' ').trim();
   const key = 'look' + Date.now();
+  const place = [book.item.id, at.section, at.start, at.end, words].join('\n');
+  const kept = meanings.get(place);
   const node = el('div', 'notepop lookup');
   node.setAttribute('role', 'note');
   const said = el('p', 'lookup-said');
   said.setAttribute('aria-live', 'polite');
-  said.setAttribute('aria-busy', 'true'); // (read out once it is whole, not a word at a time)
-  said.append(tick());
+  if (kept) said.textContent = kept;
+  else {
+    said.setAttribute('aria-busy', 'true'); // (read out once it is whole, not a word at a time)
+    said.append(tick());
+  }
   node.append(el('p', 'lookup-words', words), said);
   const reading = $('reading');
   reading.append(node);
@@ -4742,8 +4857,9 @@ function lookUp(range, at) {
     const area = reading.getBoundingClientRect();
     return [...drawn(), node.getBoundingClientRect()].some((box) => box.bottom > area.top && box.top < area.bottom);
   };
-  let asking = true;
+  let asking = !kept;
   noter = { node, link: null, seen, shut: () => asking && window.api.connections.cancel(key) };
+  if (kept) return;
   // What has come of it is shown once for each frame of the screen, however fast it comes.
   let so = '';
   let due = 0;
@@ -4758,6 +4874,10 @@ function lookUp(range, at) {
   };
   askMeaning(key, book.item, around, words, hear).then((answer) => {
     asking = false;
+    if (answer.text) {
+      meanings.set(place, answer.text);
+      if (meanings.size > MOST_MEANT) meanings.delete(meanings.keys().next().value);
+    }
     if (noter?.node !== node || answer.cancelled) return;
     said.textContent = answer.text ?? answer.error;
     said.classList.toggle('wrong', !answer.text);
