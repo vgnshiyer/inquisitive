@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.9 - 2026-12-09
+
+An underline sits as far under its words everywhere, highlights follow the reader's typeface, and the preview in Settings runs past both its edges.
+
+- In the list of highlights, on the sheet and on Home, an underline lies as far under its words as it does on the page. It was touching them.
+- With the reader set to sans, the highlights quoted on the sheet and on Home are in sans too.
+- Settings: the preview of the text shows a page running on past its top as well as its foot, and fades towards both.
+
 ## 0.2.8 - 2026-12-09
 
 An underline beside the highlight colours, softer highlights, and Look up remembers what it said.
