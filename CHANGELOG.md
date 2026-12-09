@@ -2,6 +2,22 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.7 - 2026-12-09
+
+A daily reading goal on Home, every highlight on one sheet, and updates that install from inside the app.
+
+- Home: "This week" is wider and sets today against a daily goal: a ring with the minutes read today, and a dot under each day that met the goal. The goal is 30 minutes until you change it: press the ring, or "Change…" in Settings, and say how many minutes a day.
+- Home: "Also reading" lists what is nearest its end first, and sits over "Recently added", each across the page. The "Close to finishing" tile is gone.
+- Home: "From your highlights" is there whenever anything is highlighted, and "All highlights" on it opens every highlight on one sheet.
+- The sheet of highlights fills the window: a block for each book, its marked lines in their own colours. Move over it with two fingers or by dragging, and pinch to zoom. Press a line to open the book there; Escape comes back to the sheet.
+- Find on the sheet (the magnifier, or Command-F) looks in highlights, notes, titles and authors. What does not match dims, and Return goes from one match to the next.
+- One book's highlights on a sheet of their own: "View all" under the list of highlights while reading, or "Highlights" on a right click of the book.
+- On a right click of a book, "Edit details" comes second and has an icon of its own.
+- While reading, the list of highlights and the list of what find found run to the edges of their panels.
+- When a newer version is out, the row over Settings gets it here in the app: it says how much has been downloaded, then reads "Restart to update". This begins with the version after this one; where it cannot be done, the page to download from opens as before.
+- The Home tab's icon is a plainer house.
+- Pointed at, the cross on the passage over the chat's field fills as a circle.
+
 ## 0.2.6 - 2026-12-07
 
 Claude keeps its sign-in when Inquisitive is opened from inside a Claude Code session.
