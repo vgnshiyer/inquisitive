@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.8 - 2026-12-09
+
+An underline beside the highlight colours, softer highlights, and Look up remembers what it said.
+
+- While reading, the row of highlight colours ends with an underline: a red line under the words, in place of a wash. It is the one red on every paper. An underlined passage takes a note, and is listed, found and shown on the sheet, as a highlighted one is.
+- Highlights on the page have slightly rounded corners, and an underline has round ends. The lists of highlights, Home's tile and the sheet show them the same way. (Where a book sets a passage on a ground of its own, a highlight in it keeps square corners.)
+- Look up answers at once when asked again about the same words in the same place, in the words it used before, until the app is closed.
+
 ## 0.2.7 - 2026-12-09
 
 A daily reading goal on Home, every highlight on one sheet, and updates that install from inside the app.
