@@ -68,6 +68,7 @@
   --rule-width: 1px; /* how thick a band's rule is */
   --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other face */
   --read-font: var(--font); /* the face of what is being read: --font or --font-serif */
+  --lights-font: var(--font-title); /* the face highlights are quoted in, away from the page: the titles' serif, or --font when what is read is set in sans (app.js) */
   --read-size: 17px; /* and its size */
   --read-leading: 1.7; /* its line height */
   --read-width: 620px; /* the widest its column gets */
@@ -1982,7 +1983,7 @@ body[data-view='collections'] .card-shelf {
   display: -webkit-box;
   margin-top: 10px;
   overflow: hidden;
-  font: 400 18px / 1.55 var(--font-title);
+  font: 400 18px / 1.55 var(--lights-font);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
@@ -2876,13 +2877,22 @@ body[data-view='collections'] .card-shelf {
 }
 
 /* (What is underlined on the page is underlined here, in the same red: under each line a
-   line with round ends, which is a strip between two dots.) */
+   line with round ends, which is a strip between two dots. It lies as far under the words
+   as it does on the page, for their size: --under-foot is how far its foot is above the
+   foot of the line's box, which is let a pixel lower to make room for it. Set where the
+   words are a size of their own: on the sheet, and on Home.) */
 .lights-words[data-hue='8'] {
+  --under-foot: 1px;
+  padding-bottom: 1px;
   border-radius: 0;
   background:
-    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) left 0 bottom 0.1em / 2px 2px no-repeat,
-    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) right 0 bottom 0.1em / 2px 2px no-repeat,
-    linear-gradient(var(--underline), var(--underline)) left 1px bottom 0.1em / calc(100% - 2px) 2px no-repeat;
+    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) left 0 bottom var(--under-foot) / 2px 2px no-repeat,
+    radial-gradient(circle at 1px 1px, var(--underline) 0.95px, transparent 1.25px) right 0 bottom var(--under-foot) / 2px 2px no-repeat,
+    linear-gradient(var(--underline), var(--underline)) left 1px bottom var(--under-foot) / calc(100% - 2px) 2px no-repeat;
+}
+
+.recall-quote .lights-words[data-hue='8'] {
+  --under-foot: 1.5px;
 }
 
 .lights-note {
@@ -3037,7 +3047,7 @@ body[data-view='highlights'] #library {
   padding: 0;
   border: 0;
   background: none;
-  font: 400 15px / 1.65 var(--font-title);
+  font: 400 15px / 1.65 var(--lights-font);
   text-align: left;
   break-inside: avoid;
 }
@@ -3700,12 +3710,15 @@ body[data-view='highlights'] #library {
 
 /* A few lines set as what you read is set, on the paper of the theme you read in: a window
    onto a page, the same height whatever the size of its text, so that nothing under it moves.
-   It is as wide as the page, and its lines are as long as the reader's, in the middle of it. */
+   It is as wide as the page, and its lines are as long as the reader's, in the middle of it.
+   The page runs on past the window above as it does below: the passage starts a line and
+   a half over the window's top (--set-over), and fades out towards both edges. */
 .set-sample {
+  --set-over: calc(var(--read-size) * var(--read-leading) * 1.45);
   box-sizing: border-box;
   height: 172px;
   margin: 0 0 10px;
-  padding: 22px 28px 0;
+  padding: 0 28px;
   overflow: hidden;
   border-radius: var(--card-radius);
   background: var(--paper);
@@ -3716,15 +3729,15 @@ body[data-view='highlights'] #library {
 
 .set-sample p {
   max-width: var(--read-width);
-  height: 100%;
-  margin: 0 auto;
+  height: calc(100% + var(--set-over));
+  margin: calc(-1 * var(--set-over)) auto 0;
   overflow: hidden;
   font-family: var(--read-font);
   font-size: var(--read-size);
   line-height: var(--read-leading);
   letter-spacing: 0;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--set-over), #000 calc(var(--set-over) + 48px), #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to bottom, transparent var(--set-over), #000 calc(var(--set-over) + 48px), #000 calc(100% - 48px), transparent);
 }
 
 /* The page's foot: the logo, muted, and the version beside it on the same line. The logo's

@@ -5148,6 +5148,7 @@ function setText() {
   const place = book?.ready ? placeNow() : null; // in a real book, the very line
   const root = document.documentElement.style;
   root.setProperty('--read-font', (FACES.find(([id]) => id === setting.face) ?? FACES[0])[2]);
+  root.setProperty('--lights-font', setting.face === 'serif' ? 'var(--font-title)' : 'var(--font)'); // highlights quoted on Home and on the sheet: in sans when the page is
   root.setProperty('--read-size', setting.size + 'px');
   root.setProperty('--read-leading', (SPACINGS.find(([id]) => id === setting.spacing) ?? SPACINGS[1])[2]);
   const width = WIDTHS.find(([id]) => id === setting.width) ?? WIDTHS[1];
@@ -6479,7 +6480,9 @@ window.api.settings.load().then((told) => {
 });
 
 const LOOKS = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
-const SAMPLE_LINES = 'Some books are read in an afternoon and gone by evening. Others stay on the desk for a month, opened a few pages at a time, and are still being argued with a year later. The second kind is why a library is worth keeping: a place where what you have read stays within reach, your own marks in its margins, ready to be opened again at the page where you left it.';
+// (A passage long enough to run past the window at both ends, at every size and width: the
+// window opens part way down it.)
+const SAMPLE_LINES = 'A book is not finished when its last page is turned. What it said goes on working, and the best of it comes back months later, in the middle of something else. Some books are read in an afternoon and gone by evening. Others stay on the desk for a month, opened a few pages at a time, and are still being argued with a year later. The second kind is why a library is worth keeping: a place where what you have read stays within reach, your own marks in its margins, ready to be opened again at the page where you left it. A line marked years ago can be the one you need today, and it is easier to find when you know which shelf it is on. So keep the slow books near, and the notes you made in them nearer. Reading is mostly returning: to a chapter that did not open the first time, to a sentence you half remember, to a question a book asked and you have only now begun to answer. A library kept this way is less a record of what you have read than a place to go on reading it. Some pages want an hour and a pencil; others only a glance, to be sure they are still there. Either way the book is open again, which is the point of having kept it. The marks you left are a second text, written slowly, in your own hand.';
 
 function settings() {
   const syncs = []; // each brings one control into line with what is chosen
