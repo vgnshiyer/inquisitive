@@ -2,6 +2,17 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.10 - 2026-12-09
+
+Articles and PDFs get cards of their own, and what you were reading stands on its own cover's colours.
+
+- In a grid, an article is a wider, dark card: a picture from the article across its top, then the site it is from and how long it takes, its title, and who wrote it. An article with no picture has the words alone.
+- A PDF has the same card, with the top of its first page where the picture would be.
+- Home: "Continue reading" takes its ground from what you were reading. A book's cover stands at its right, on the same cover out of focus. An article's picture fills the tile. A PDF's first page stands at its right, on the tile's dark if the page is mostly white.
+- Pointed at, a card in a grid comes forward a little, where it used to rise.
+- While reading, the list of highlights runs on under "View all", which blurs what passes beneath it.
+- The lists under Find and under the library's search fade at an end that has more to show.
+
 ## 0.2.9 - 2026-12-09
 
 An underline sits as far under its words everywhere, highlights follow the reader's typeface, and the preview in Settings runs past both its edges.
