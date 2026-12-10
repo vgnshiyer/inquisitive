@@ -38,8 +38,10 @@ function createWindow() {
     show: !headless,
     width: 1180,
     height: 780,
-    minWidth: 640,
-    minHeight: 400,
+    // No smaller than this: with the rail open, the longest heading and the tools beside it
+    // just fit in one line at this width, and the rail's tabs with a few collections at this height.
+    minWidth: 1000,
+    minHeight: 600,
     // The window draws its own top bar, beside the window buttons.
     titleBarStyle: 'hidden',
     trafficLightPosition: LIGHTS,

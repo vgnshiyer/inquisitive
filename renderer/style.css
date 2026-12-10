@@ -54,6 +54,7 @@
   --font-title: 'Fraunces Variable', 'New York', ui-serif, Georgia, serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
   --slide: 0.22s cubic-bezier(0.3, 0, 0.2, 1); /* the rail opening and closing */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* how things come to rest: off at once, a long while slowing (SOFT in app.js) */
 
   /* Sizes and shapes: the values worth tuning, in one place. */
   --text-size: 14px; /* everyday text; small labels are a step below it */
@@ -347,7 +348,7 @@ body[data-screen='library'] #mist {
   border-radius: 8px;
   background: transparent;
   color: var(--soft);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .tool[hidden] {
@@ -519,7 +520,7 @@ body[data-screen='reading'] #rail {
   color: var(--soft);
   text-align: left;
   white-space: nowrap;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* The name is always there; slim, the tab is too narrow to show it, so as the rail slides
@@ -563,7 +564,7 @@ body[data-rail='wide'] .tab-name {
   color: var(--muted);
   opacity: 0;
   visibility: hidden;
-  transition: opacity var(--slide), visibility 0s 0.22s, color 0.12s ease;
+  transition: opacity var(--slide), visibility 0s 0.22s, color 0.2s ease;
 }
 
 #rail-fold:hover {
@@ -607,7 +608,7 @@ body[data-rail='wide'] #rail-shelves,
 body[data-rail='wide'] #rail-fold {
   opacity: 1;
   visibility: inherit; /* (as the rail is: out of sight with it while something is read) */
-  transition: opacity var(--slide), visibility 0s, color 0.12s ease;
+  transition: opacity var(--slide), visibility 0s, color 0.2s ease;
 }
 
 .rail-shelf {
@@ -626,7 +627,7 @@ body[data-rail='wide'] #rail-fold {
   text-align: left;
   white-space: nowrap;
   touch-action: none;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .rail-shelf-grip {
@@ -640,7 +641,7 @@ body[data-rail='wide'] #rail-fold {
   color: var(--muted);
   opacity: 0;
   cursor: grab;
-  transition: opacity 0.12s ease, color 0.12s ease;
+  transition: opacity 0.2s ease, color 0.2s ease;
 }
 
 .rail-shelf-grip::before {
@@ -706,7 +707,7 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
   color: var(--muted);
   text-align: left;
   white-space: nowrap;
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 .rail-shelf-new:hover {
@@ -1127,6 +1128,141 @@ body[data-view='home'] #shelf-head {
   --row: 38px;
 }
 
+/* What else you are reading, on Home: a row of cards under the tile's name, as many across
+   as there is room for, each as wide as the next. A card is its item's cover on a ground made
+   of that cover out of focus (.lead-haze, as Home's largest tile has), with its title, who
+   wrote it, and at its foot, to the right, how far you are. With no cover it stands on the
+   tile's own dark. Pointed at, it takes a little of its words' light. */
+.also-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); /* (three across in the narrowest window) */
+  gap: 24px;
+  margin-top: 10px;
+}
+
+/* (Beside the largest tile there is room for one line of them, and no more.) */
+.tile.also.wide .also-row {
+  flex: none;
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  row-gap: 0;
+  overflow: hidden;
+}
+
+.tile.also .also-row > .card.also-card,
+.tile.also .also-row > .card.also-card:hover,
+.tile.also .also-row > .card.also-card:focus-visible {
+  /* (a card with no cover's colour under it: a shade off the dark panel, where the panel is dark) */
+  --tile: color-mix(in srgb, var(--ink) 9%, #1c1c1e); /* its ground, where it has no cover */
+  --on: #f5f3ee; /* what is written on it */
+  --quiet: color-mix(in srgb, var(--on) 78%, transparent);
+  position: relative;
+  isolation: isolate;
+  gap: 10px;
+  align-items: center;
+  height: 80px;
+  margin: 0;
+  padding: 0 10px; /* (the cover, 60 tall, stands as far from the card's left as from its top and foot) */
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--tile);
+  color: var(--on);
+}
+
+.also-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--on);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.also-card:hover::after,
+.also-card:focus-visible::after {
+  opacity: 0.07;
+}
+
+.also-cover {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 60px;
+  border-radius: 2px;
+  outline: 1px solid color-mix(in srgb, var(--on) 16%, transparent);
+  outline-offset: -1px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.26);
+  object-fit: cover;
+}
+
+/* (An article's picture, or a PDF's first page, is wider, as their cards are, and is shown from its top.) */
+.also-cover:not([data-kind='book']) {
+  width: 52px;
+  object-position: 50% 0;
+}
+
+/* (A deck's first slide stands as it lies, whole.) */
+.also-cover[data-lie] {
+  width: 66px;
+  height: auto;
+}
+
+.also-said {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0; /* (a title of one or two lines of 18, then lines of 16: who wrote it, and how far; in the card's middle) */
+}
+
+.also-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--title-weight) 15px / 18px var(--font-title);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.also-by {
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.also-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 16px;
+}
+
+.also-foot .card-ring {
+  width: 16px;
+  height: 16px;
+}
+
+.also-foot .card-pct,
+.lead-foot .card-pct {
+  color: var(--quiet);
+}
+
+.also-foot .card-pct {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.tile.also .card.also-card .ring-track {
+  stroke: color-mix(in srgb, var(--on) 22%, transparent);
+}
+
+.tile.also .card.also-card .ring-done {
+  stroke: var(--on);
+}
+
 /* The week's reading: how long, and under it a bar for each day over the day's letter, as
    tall as that day's share of the longest. A day with nothing read is a mark on the line, a
    day still to come a fainter one, and today's bar and letter are in the ink. */
@@ -1217,7 +1353,7 @@ body[data-view='home'] #shelf-head {
 
 .week-now .tile-label {
   white-space: nowrap;
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 .week-now:hover .tile-label {
@@ -1299,7 +1435,7 @@ body[data-view='home'] #shelf-head {
   border-radius: var(--panel-radius);
   background: var(--tile);
   color: var(--on);
-  transition: background-color 0.16s ease;
+  transition: background-color 0.3s ease;
 }
 
 .card.lead:hover,
@@ -1327,7 +1463,7 @@ body[data-view='home'] #shelf-head {
   --lit: var(--tile); /* the tile's colour as it is now: lighter while pointed at */
   position: relative;
   isolation: isolate;
-  transition: --lit 0.16s ease;
+  transition: --lit 0.3s ease;
 }
 
 .card.lead.scenic:hover,
@@ -1392,7 +1528,7 @@ body[data-view='home'] #shelf-head {
 .card.lead.scenic.pictured::before {
   background: var(--on);
   opacity: 0;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.3s ease;
 }
 
 .card.lead.scenic.pictured:hover::before,
@@ -1473,23 +1609,9 @@ body[data-view='home'] #shelf-head {
 .lead-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: flex-end; /* (the ring alone: the whole tile opens the item, and needs no button) */
+  min-height: 28px;
   margin-top: 22px;
-}
-
-/* The word that opens it: a button in what the tile is written in, its word in the tile's own
-   colour. (The whole tile is the button.) */
-.lead-go {
-  display: grid;
-  flex: none;
-  place-items: center;
-  height: 28px;
-  padding: 0 13px;
-  border-radius: 7px;
-  background: var(--on);
-  color: var(--tile);
-  font-weight: 500;
 }
 
 /* How far you are: the ring a card has, larger, in what the tile is written in. */
@@ -1662,6 +1784,22 @@ body[data-view='home'] #shelf-head {
   gap: 8px;
 }
 
+/* How far in a number, and the ring to its right. (The figures are as wide as each other, so
+   that down a list the numbers end, and the rings stand, in a line.) */
+.card-place {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-pct {
+  color: var(--soft);
+  font-size: calc(var(--text-size) - 1px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* In place of the ring, in a word: what is new, and what is finished. */
 .card-state {
   color: var(--soft);
@@ -1796,7 +1934,7 @@ body[data-view='collections'] .card-shelf {
 /* The book (.card-face): its cover, where its file has one, a PDF's being its first page
    (app.js); and where it has none, one made for it: over a wash of its collection's colour,
    its kind's icon and how long it is; its title, large; and who wrote it. Pointed at, it
-   comes forward a little, growing from its middle, and nothing else about it changes. */
+   stays as it is, and the ring or the word comes up in its corner (below). */
 .slab .card-face {
   position: relative;
   display: flex;
@@ -1806,12 +1944,6 @@ body[data-view='collections'] .card-shelf {
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   border-radius: 2px; /* a book's corner: all but square */
   background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
-  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.card.slab:hover .card-face,
-.card.slab:focus-visible .card-face {
-  transform: scale(1.03);
 }
 
 .card.slab:focus-visible {
@@ -1947,33 +2079,80 @@ body[data-view='collections'] .card-shelf {
   display: none;
 }
 
-/* Under the book: the ring or the word, at the right; on the Finished page, the day it was
-   finished before the word. Pointed at, the ring or the word gives way to an arrow. */
-.slab .card-foot {
-  justify-content: space-between;
+/* On the book, in its foot's right corner: the ring or the word (on the Finished page, the
+   day it was finished), there while the book is pointed at. Nothing is under a book. Behind
+   it the cover is washed: out of focus and a little darker in the corner,
+   going back to the cover as it is with no edge to be seen, enough for the ring to be read
+   on any cover. (The wash and what is on it fade each by itself: a thing out of focus behind
+   a parent that is fading sees nothing. And the cover is put out of focus only while the
+   book is pointed at, and for as long as the wash takes to go: a grid of these out of focus
+   at rest is work for nothing.) */
+.slab .card-face > .card-foot {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
   width: auto;
-  height: 24px;
-  margin-top: 8px;
-  padding: 0 2px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  color: #f5f3ee;
+  pointer-events: none;
 }
 
-.slab .card-foot > .card-when {
+.slab .card-face > .card-foot::before {
+  content: '';
+  position: absolute;
+  inset: -40px -10px -10px -40px; /* (to the cover's corner, and well past the ring the other way) */
+  z-index: -1;
+  border-bottom-right-radius: 2px;
+  background: radial-gradient(farthest-side at 100% 100%, rgb(12 12 14 / 0.66), rgb(12 12 14 / 0.46) 45%, transparent);
+  opacity: 0;
+  mask-image: radial-gradient(farthest-side at 100% 100%, #000 38%, transparent);
+  transition:
+    opacity 0.24s ease,
+    backdrop-filter 0s 0.24s;
+}
+
+.slab .card-face > .card-foot > * {
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.5)); /* (an edge of its own, for the cover that is its colour) */
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+.card.slab:hover .card-face > .card-foot::before,
+.card.slab:focus-visible .card-face > .card-foot::before {
+  backdrop-filter: blur(7px);
+  opacity: 1;
+  transition:
+    opacity 0.24s ease,
+    backdrop-filter 0s;
+}
+
+.card.slab:hover .card-face > .card-foot > *,
+.card.slab:focus-visible .card-face > .card-foot > * {
+  opacity: 1;
+}
+
+.slab .card-face > .card-foot .card-state,
+.slab .card-face > .card-foot .card-pct,
+.slab .card-face > .card-foot .card-when {
   width: auto;
+  color: inherit;
 }
 
-/* (The ring, or the word, is at the foot's right, whatever else is in it.) */
-.slab .card-foot > :last-child {
-  margin-left: auto;
+.card.slab .card-face > .card-foot .ring-track {
+  stroke: rgb(245 243 238 / 0.52);
 }
 
-/* With motion reduced the book stays where it is. */
-@media (prefers-reduced-motion: reduce) {
-  .slab .card-face,
-  .card.slab:hover .card-face,
-  .card.slab:focus-visible .card-face {
-    transform: none;
-    transition: none;
-  }
+/* (How far, in the collection's colour, as in a list; and in none, light.) */
+.card.slab[data-hue='7'] .card-face > .card-foot .ring-done {
+  stroke: #f5f3ee;
+}
+
+/* (An article's card, and a PDF's, have it in the same corner; theirs is rounder.) */
+.slab.piece .card-face > .card-foot::before {
+  border-bottom-right-radius: 5px;
 }
 
 .slab .card-ring {
@@ -2404,7 +2583,7 @@ body[data-view='collections'] .card-shelf {
   background: var(--ink);
   color: var(--paper);
   font-weight: 500;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .begin-add:hover {
@@ -2448,7 +2627,7 @@ body[data-view='collections'] .card-shelf {
   border-radius: 999px; /* round at its ends, as the strips beside it are */
   background: var(--hover);
   color: var(--ink);
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .sort:hover,
@@ -2484,7 +2663,7 @@ body[data-view='collections'] .card-shelf {
   opacity: 0;
   pointer-events: none;
   transform: translateY(2px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .tip.on {
@@ -2653,7 +2832,7 @@ body[data-view='collections'] .card-shelf {
   place-items: center;
   padding: 24px;
   background: var(--veil);
-  animation: arrive 0.16s ease both;
+  animation: arrive 0.28s ease both;
 }
 
 /* One that grows as it is used sits high in the window, so that its top stays put. */
@@ -2838,7 +3017,7 @@ body[data-view='collections'] .card-shelf {
   background: var(--ink);
   color: var(--paper);
   font-weight: 500;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .fill:hover {
@@ -2916,7 +3095,7 @@ body[data-view='collections'] .card-shelf {
   border-radius: 14px;
   background: var(--hover);
   color: var(--soft);
-  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .add-drop p {
@@ -3683,7 +3862,7 @@ body[data-view='highlights'] #library {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .set-prompt-x::before {
@@ -3704,7 +3883,7 @@ body[data-view='highlights'] #library {
   gap: 6px;
   padding: 0 13px 0 9px;
   color: var(--muted);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .set-prompt-more:hover {
@@ -3834,7 +4013,7 @@ body[data-view='highlights'] #library {
   border-radius: 9px;
   background: var(--hover);
   color: var(--ink);
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .set-button:hover {
@@ -3944,7 +4123,7 @@ body[data-view='highlights'] #library {
   background: var(--hover);
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .chip:hover {
@@ -4075,7 +4254,7 @@ body[data-view='highlights'] #library {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 3px;
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 .set-news:hover {
@@ -4243,7 +4422,7 @@ body[data-view='highlights'] #library {
   outline-offset: 2px;
   background: var(--paper);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 26%, transparent);
-  transition: outline-color 0.12s ease;
+  transition: outline-color 0.2s ease;
 }
 
 /* (A dot's own ink is its theme's; currentColor is the ink of the panel it sits in.) */
@@ -4265,7 +4444,7 @@ body[data-view='highlights'] #library {
   border-radius: 999px;
   background: transparent;
   color: var(--soft);
-  transition: background-color 0.12s ease, color 0.16s ease;
+  transition: background-color 0.2s ease, color 0.16s ease;
 }
 
 /* Pointed at, a name darkens; nothing is drawn behind it. */
@@ -4380,7 +4559,7 @@ body.dragging * {
   border: 0;
   border-radius: 50%;
   background: var(--hue);
-  transition: box-shadow 0.12s ease;
+  transition: box-shadow 0.2s ease;
 }
 
 .band-dot::after {
@@ -4432,7 +4611,7 @@ body.dragging * {
   border: 0;
   border-radius: 50%;
   background: var(--hue);
-  transition: box-shadow 0.12s ease;
+  transition: box-shadow 0.2s ease;
 }
 
 .swatch:hover {
@@ -4457,7 +4636,7 @@ body.dragging * {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .band-bin::before {
@@ -4505,7 +4684,7 @@ body.dragging * {
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
   font-weight: 400;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .band-filing:hover {
@@ -4609,7 +4788,7 @@ label.filing-row {
   border-radius: 5px;
   background: transparent;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .filing-row input:checked {
@@ -4638,7 +4817,7 @@ label.filing-row {
   flex-wrap: wrap;
   column-gap: 8px;
   min-width: 0;
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 .filing-row:has(input:not(:checked)) .filing-what {
@@ -4784,7 +4963,7 @@ label.filing-row {
   margin-right: -3px;
   color: var(--soft);
   mask-image: url(icons/calendar-minimalistic-linear.svg);
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 .details-day:hover .icon,
@@ -4833,7 +5012,7 @@ label.filing-row {
   background: transparent;
   color: var(--soft);
   place-items: center;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .days-turn:not(:disabled):hover {
@@ -4879,7 +5058,7 @@ label.filing-row {
   border-radius: 50%;
   background: transparent;
   color: var(--soft);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .days-day:not(:disabled):hover {
@@ -4926,7 +5105,7 @@ label.filing-row {
   background: transparent;
   color: var(--soft);
   font-size: calc(var(--text-size) - 1px);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .details-fill:not(:disabled):hover {
@@ -5218,7 +5397,7 @@ body[data-screen='reading'] #mist {
   background: transparent; /* (its pill shows only when the pointer is on it) */
   color: var(--soft);
   opacity: 0;
-  transition: opacity 0.18s ease, background-color 0.12s ease, color 0.12s ease;
+  transition: opacity 0.18s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 #reading.paged .turner {
@@ -5403,7 +5582,7 @@ body[data-screen='reading'] #mist {
   height: 24px;
   margin: -3px;
   background: none;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 .picker .swatch.ruled:hover,
@@ -6136,7 +6315,7 @@ body[data-chat] #chat {
   bottom: 0;
   left: 0;
   width: 2px;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.2s ease;
 }
 
 #chat-edge:hover::after,
@@ -6449,7 +6628,7 @@ body.chat-sizing {
   gap: 2px;
   margin: 4px 0 0 -5px;
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.2s ease;
 }
 
 /* (Under an earlier answer they take up little of the room between it and the next question.) */
@@ -6476,7 +6655,7 @@ body.chat-sizing {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .chat-act:hover {
@@ -6555,7 +6734,7 @@ body.chat-sizing {
   background: transparent;
   color: var(--soft);
   text-align: left;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* The one icon every prompt carries: beside its first line. */
@@ -6736,7 +6915,7 @@ body.chat-sizing {
   background: none;
   color: var(--muted);
   font: 400 calc(var(--text-size) - 1px) / 1 var(--font);
-  transition: color 0.12s ease;
+  transition: color 0.2s ease;
 }
 
 #chat-model[hidden] {

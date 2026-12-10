@@ -63,7 +63,6 @@ const RECENT = 4; // how many lines a list under Home's tiles shows at the least
 const MORE = 3; // how many started items Home shows after the one to carry on with
 const STALE = 30; // days unopened after which a started item leaves Home (it stays in Library)
 const NEAR = 0.8; // how far through a thing is close to finishing
-const CLOSE = 4; // how many of those Home shows
 
 // The tabs on the rail (their buttons are in index.html). Home is a page of its own: what to
 // carry on with, and what is new. Library, Finished and Collections are ways of looking at
@@ -409,22 +408,27 @@ function waiting(on) {
   if (on) $('reading').append(tick('wait'));
 }
 
+// How things come to rest, everywhere something arrives or moves to a new place: off at
+// once and a long while slowing, so that the end of a movement is never seen to stop.
+const SOFT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
 /** A menu, or one of the reader's panels, comes into sight: slightly, from the corner it
     hangs by (its top right under a button, which is where they all hang but a menu at a point). */
 function easeIn(node, corner = '100% 0') {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   node.style.transformOrigin = corner;
-  node.animate([{ opacity: 0, transform: 'translateY(-4px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  node.animate([{ opacity: 0, transform: 'translateY(-6px) scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: SOFT });
 }
 
-/** And goes: it fades, quicker than it came, and is out of reach from the moment it starts. */
-function easeOut(node) {
+/** And goes: it fades, quicker than it came, from however much of it was in sight, and is
+    out of reach from the moment it starts. */
+function easeOut(node, time = 150) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return node.remove();
   node.inert = true;
   node.style.pointerEvents = 'none';
   const gone = () => node.remove();
-  node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
-  setTimeout(gone, 200); // (a window that is not being drawn does not finish a fade: it goes all the same)
+  node.animate([{ opacity: getComputedStyle(node).opacity }, { opacity: 0 }], { duration: time, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
+  setTimeout(gone, time + 150); // (a window that is not being drawn does not finish a fade: it goes all the same)
 }
 
 function closeMenu() {
@@ -629,14 +633,84 @@ function choose(id, shelf = null) {
 }
 
 // A page of the library arrives: its heading, then each line of it down the window, fades
-// in while rising a little, each line a moment after the one above. It is slight and quick,
-// to be felt more than seen. A page arrives when you turn to it from another, when you come
+// in while rising a little, each line a moment after the one above. It is slight and slow
+// to settle, to be felt more than seen. A page arrives when you turn to it from another, when you come
 // back to the library from reading, and when the app opens; not when it is drawn again
 // where it stands (a book added, a filter chosen), which would be a flicker.
-const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .era-when, .era-year, .card:not(.tile .card), .tile, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .isle, .begin > *)';
+const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .card:not(.tile .card, .timeline .card), .tile, .band-none, .set-head, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .isle, .begin > *)';
 
 function arrive() {
   rise(ARRIVING);
+  trace();
+}
+
+/** How far along SOFT is, `x` of the way through its time (both from 0 to 1). */
+function soft(x) {
+  const at = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3; // (a curve from 0 to 1 by way of a and b)
+  let low = 0;
+  let high = 1;
+  for (let n = 0; n < 24; n++) {
+    const mid = (low + high) / 2;
+    if (at(0.22, 0.36, mid) < x) low = mid;
+    else high = mid;
+  }
+  return at(1, 1, (low + high) / 2);
+}
+
+/** What has been finished arrives along its line: the line is drawn up the page, from the
+    foot of the last month in sight to the first month's mark (from the earliest to the
+    latest). A month's name and its cards show, where they stand and with no travel of their
+    own (the line is what moves), as soon as the line begins on their row, at its foot; and
+    its mark grows as the line reaches it.
+    Only the months in sight; the line is the page's own, drawn row by row (style.css), so
+    each row's part of it is let out, from its foot, as the whole line passes through. */
+function trace() {
+  const line = document.querySelector('#shelf-body .timeline');
+  if (!line || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rows = [...line.querySelectorAll('.era')].map((era) => ({ era, box: era.getBoundingClientRect() })).filter(({ box }) => box.height && box.bottom > 0 && box.top < innerHeight);
+  if (!rows.length) return;
+  const TIME = 900; // the line, from the lowest of it in sight to its top
+  const WAIT = 80; // after the heading has begun to arrive
+  const STEPS = 30;
+  const from = Math.min(rows.at(-1).box.bottom, innerHeight);
+  const span = Math.max(1, from - Math.max(rows[0].box.top, 0));
+  const reach = [...Array(STEPS + 1)].map((_, n) => from - span * soft(n / STEPS)); // where the line's end is, step by step
+  // When the line's end comes to a place up the page: the time of the first step that is past it.
+  const when = (y) => {
+    if (y >= from) return 0;
+    const n = reach.findIndex((end) => end <= y);
+    if (n < 1) return n ? TIME : 0;
+    return (TIME * (n - 1 + (reach[n - 1] - y) / Math.max(0.001, reach[n - 1] - reach[n]))) / STEPS;
+  };
+  const showing = [{ opacity: 0 }, { opacity: 1 }];
+  for (const { era, box } of rows) {
+    const mark = era.querySelector('.era-mark');
+    const look = getComputedStyle(mark);
+    const size = parseFloat(look.getPropertyValue('--mark'));
+    const top = parseFloat(look.getPropertyValue('--mark-top'));
+    // The line in this row is two lengths, one above the mark and one below it (style.css):
+    // each is let out from its foot, so it is placed as well as sized.
+    const above = era.matches(':first-child') ? 0 : Math.max(0, top - 5);
+    const below = top + size + 5;
+    const high = mark.getBoundingClientRect().height;
+    const drawn = reach.map((end) => {
+      const up = end - box.top; // (where the line's end is, down this row)
+      const a = Math.min(above, Math.max(0, above - Math.max(up, 0)));
+      const b = Math.min(high - below, Math.max(0, high - Math.max(up, below)));
+      return { backgroundSize: `${above ? 1 : 0}px ${a}px, 1px ${b}px`, backgroundPosition: `center ${above - a}px, center ${high - b}px` };
+    });
+    mark.animate(drawn, { duration: TIME, delay: WAIT, fill: 'backwards' });
+    // The month shows as the line begins on its row, and its mark grows as the line reaches
+    // the mark's middle.
+    const begun = WAIT + when(box.bottom);
+    const then = WAIT + when(box.top + top + size / 2);
+    mark.animate([{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 1, transform: 'none' }], { pseudoElement: '::before', duration: 320, delay: then, easing: SOFT, fill: 'backwards' });
+    era.querySelector('.era-when, .era-year')?.animate(showing, { duration: 420, delay: begun, easing: SOFT, fill: 'backwards' });
+    for (const card of era.querySelectorAll('.card')) {
+      const at = card.getBoundingClientRect();
+      if (at.bottom > 0 && at.top < innerHeight) card.animate(showing, { duration: 420, delay: begun + 30, easing: SOFT, fill: 'backwards' });
+    }
+  }
 }
 
 /** The parts of the page that `which` picks out rise into place, a line at a time. */
@@ -655,7 +729,7 @@ function rise(which) {
       line++;
       last = box.top;
     }
-    part.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(line, 6) * 28, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' });
+    part.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(line, 6) * 40, easing: SOFT, fill: 'backwards' });
   }
 }
 
@@ -672,7 +746,6 @@ const GLIDING = '#shelf-body :is(.card, .band-head, .band-dot, .band-none)';
 
 function gliding(draw) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return draw();
-  const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
   const seen = (box) => box.height && box.bottom > 0 && box.top < innerHeight;
   const bands = () => [...document.querySelectorAll('#shelf-body .band')];
   const nameOf = (part, all) => {
@@ -694,30 +767,30 @@ function gliding(draw) {
     const box = part.getBoundingClientRect();
     if (!old) {
       // New to the page: it rises in, each a moment after the last.
-      if (seen(box) && !part.classList.contains('band-dot')) part.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(fresh++, 6) * 24, easing: EASE, fill: 'backwards' });
+      if (seen(box) && !part.classList.contains('band-dot')) part.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(fresh++, 6) * 36, easing: SOFT, fill: 'backwards' });
       continue;
     }
     if (!seen(box) && !seen(old.box)) continue;
     const dx = old.box.left - box.left;
     const dy = old.box.top - box.top;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) part.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: EASE });
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) part.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 460, easing: SOFT });
     const colour = getComputedStyle(part).backgroundColor;
-    if (colour !== old.colour) part.animate([{ backgroundColor: old.colour }, { backgroundColor: colour }], { duration: 300, easing: 'ease' });
+    if (colour !== old.colour) part.animate([{ backgroundColor: old.colour }, { backgroundColor: colour }], { duration: 400, easing: 'ease' });
   }
   // The colours laid out: the tray comes into sight and its colours arrive in turn. Put
   // away, a picture of it fades where it stood, as the page closes over the place.
   const laid = document.querySelector('#shelf-body .palette');
   if (laid && !tray) {
-    laid.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease' });
-    [...laid.children].forEach((swatch, n) => swatch.animate([{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: 60 + n * 18, easing: EASE, fill: 'backwards' }));
+    laid.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease' });
+    [...laid.children].forEach((swatch, n) => swatch.animate([{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 60 + n * 24, easing: SOFT, fill: 'backwards' }));
   } else if (tray && !laid && seen(trayBox)) {
     const ghost = tray.cloneNode(true);
     ghost.inert = true;
     Object.assign(ghost.style, { position: 'fixed', left: trayBox.left + 'px', top: trayBox.top + 'px', margin: '0', pointerEvents: 'none' });
     $('library').append(ghost);
     const gone = () => ghost.remove();
-    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
-    setTimeout(gone, 300); // (a window that is not being drawn does not finish a fade: it goes all the same)
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
+    setTimeout(gone, 400); // (a window that is not being drawn does not finish a fade: it goes all the same)
   }
 }
 
@@ -810,18 +883,20 @@ function card(item, dated, slab) {
   const foot = el('span', 'card-foot');
   const on = el('span', 'card-when', dated ? finishedOf(item) : openedOf(item));
   // (A line has its day in a column of its own; Finished's cards say theirs at the foot.)
-  // What is new or finished says so in a word, in place of the ring (on the Finished page
-  // too, after the day, as the same card says it everywhere else).
+  // What is new or finished says so in a word, in place of the ring. (Not on the Finished
+  // page, where the day stands alone: everything there is finished, and the page says so.)
   const state = !item.progress ? 'New' : item.progress >= 1 ? 'Finished' : '';
   if (dated) foot.append(on);
-  const place = state ? el('span', 'card-state', state) : ring(item);
-  foot.append(place);
+  const place = state ? el('span', 'card-state', state) : placed(item);
+  if (!dated || state !== 'Finished') foot.append(place);
   // (In a grid the name and the kind are on the book's face, a cover made for it, which the
   // cover its file has takes the place of.)
   if (slab) {
     const face = el('span', 'card-face');
-    face.append(name, head);
-    made.append(face, shelf, ...(dated ? [] : [on]), foot);
+    // (The ring, or the word, is on the book, at its corner, and shows while the book is
+    // pointed at: on the Finished page, the day it was finished.)
+    face.append(name, head, foot);
+    made.append(face, shelf, ...(dated ? [] : [on]));
     if (item.kind !== 'book') pieced(made, item);
     covered(made, item);
   } else made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
@@ -854,6 +929,19 @@ function siteOf(item) {
   } catch {
     return item.author || '';
   }
+}
+
+/** How far through a started item you are, in a number and as a ring: the number, and the
+    ring to its right. (Never 0% or 100%: something begun is at 1% at the least, and what is
+    not yet finished at 99% at the most.) */
+function placed(item) {
+  const made = el('span', 'card-place');
+  const drawn = ring(item);
+  drawn.removeAttribute('role'); // (the number beside it says what the ring shows)
+  drawn.removeAttribute('aria-label');
+  drawn.setAttribute('aria-hidden', 'true');
+  made.append(el('span', 'card-pct', Math.min(99, Math.max(1, Math.round(item.progress * 100))) + '%'), drawn);
+  return made;
 }
 
 /** How far through an item you are, as a ring: as much of it drawn as has been read, from
@@ -985,15 +1073,15 @@ function listHead() {
 }
 
 /** What to carry on with: the started item you had open last (one left unopened for a month
-    is not it), the next few after it, and what is close to finishing: whatever else you are
-    most of the way through, the furthest first, however long ago it was opened. (The one you
-    had open last leads however far through it is.) */
+    is not it), and a few more: the ones you had open after it come first, the latest first,
+    and if there is room left, what is close to finishing, the furthest first, however long
+    ago it was opened. */
 function going() {
   const started = items.filter((item) => item.progress > 0 && item.progress < 1).sort((a, b) => when(b.opened) - when(a.opened));
   const [lead] = started.filter((item) => daysSince(when(item.opened)) <= STALE);
-  const near = started.filter((item) => item !== lead && item.progress >= NEAR).sort((a, b) => b.progress - a.progress).slice(0, CLOSE);
-  const more = lead ? started.filter((item) => item !== lead && !near.includes(item) && daysSince(when(item.opened)) <= STALE).slice(0, MORE) : [];
-  return { lead, more, near };
+  const late = started.filter((item) => item !== lead && daysSince(when(item.opened)) <= STALE);
+  const near = started.filter((item) => item !== lead && !late.includes(item) && item.progress >= NEAR).sort((a, b) => b.progress - a.progress);
+  return { lead, also: [...late, ...near].slice(0, MORE) };
 }
 
 /** What a page shows while there is nothing for it to show: a quotation, set large under an
@@ -1014,18 +1102,88 @@ function begin(line) {
 }
 
 /** Home's largest tile: what you had open last. Its title, large; who wrote it and what it
-    is; and at its foot the word that opens it and, across from it, the ring showing how far
-    you are. The whole of it opens the item, as a card does (it is one). */
+    is; and at its foot, to the right, the ring showing how far you are. The whole of it
+    opens the item, as a card does (it is one), so it has no button of its own. */
 function leadTile(item) {
   const made = el('button', 'card tile lead');
   made.type = 'button';
   made.dataset.hue = hueOf(item);
   const foot = el('span', 'lead-foot');
-  foot.append(el('span', 'lead-go', 'Resume'), ring(item));
+  foot.append(placed(item));
   made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), foot);
   wire(made, item);
   tinted(made, item);
   return made;
+}
+
+/** What else you are reading, on Home: a row of cards, each its item's cover on a ground
+    made of that cover, as Home's largest tile is, with its title, who wrote it, and the
+    ring showing how far you are. (One with no cover stands on the tile's own dark.) */
+function alsoTile(list, size = '') {
+  const made = el('section', ('tile also ' + size).trim());
+  const row = el('div', 'also-row');
+  row.append(...list.map(alsoCard));
+  made.append(el('span', 'tile-label', 'Also reading'), row);
+  return made;
+}
+
+function alsoCard(item) {
+  const made = el('button', 'card also-card');
+  made.type = 'button';
+  made.dataset.hue = hueOf(item);
+  const said = el('span', 'also-said');
+  const foot = el('span', 'also-foot');
+  foot.append(placed(item)); // (what kind of thing it is, its cover's shape says)
+  said.append(el('span', 'also-title', item.title), el('span', 'also-by', item.author), foot);
+  made.append(said);
+  wire(made, item);
+  alsoCovered(made, item);
+  return made;
+}
+
+/** Gives one of those cards its cover, and the same picture out of focus as its ground
+    (dimmed as the largest tile's is: shadeOf), asking for the cover to be made if it has
+    not been yet. */
+function alsoCovered(made, item) {
+  if (item.cover === undefined) return void wantCover(item);
+  if (item.cover === 'none' || !item.file || made.querySelector('.also-cover')) return;
+  const shown = (name) => {
+    const picture = el('img', name);
+    picture.alt = '';
+    picture.draggable = false;
+    picture.src = 'book://c/' + encodeURIComponent(item.file);
+    return picture;
+  };
+  const haze = el('span', 'lead-haze');
+  haze.append(shown(''));
+  const cover = shown('also-cover');
+  cover.dataset.kind = item.kind;
+  // (A slide, not a sheet, stands as it lies. One kept before it was asked which way it lies is asked now, once.)
+  if (item.across) cover.dataset.lie = '';
+  else if (item.kind === 'pdf') {
+    cover.addEventListener('load', () => {
+      if (!lying(cover)) return;
+      item.across = true;
+      save();
+      cover.dataset.lie = '';
+    });
+  }
+  const lay = (dim) => {
+    if (!dim) return; // (a page of words, out of focus, is only grey: the card keeps its dark)
+    haze.style.setProperty('--dim', dim);
+    haze.classList.add('ready');
+  };
+  if (shades.has(item.file)) lay(shades.get(item.file));
+  else shadeOf(item).then(lay, () => lay('0.5'));
+  // (A picture no longer where it was kept is made again; the card stands without one until then.)
+  cover.addEventListener('error', () => {
+    haze.remove();
+    cover.remove();
+    shades.delete(item.file);
+    delete item.cover;
+    wantCover(item);
+  });
+  made.prepend(haze, cover);
 }
 
 /** A tile that lists items under a name: as many of them as fit its height, and never fewer
@@ -1059,11 +1217,10 @@ function home() {
     made.append(begin());
     return [made];
   }
-  const { lead, more, near } = going();
+  const { lead, also } = going();
   // What is already on the page is not shown a second time.
-  const under = [lead, ...more, ...near];
+  const under = [lead, ...also];
   const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added);
-  const also = [...near, ...more];
   const lists = also.length ? [['Also reading', also]] : [];
   const recall = recallTile();
   const made = el('div', 'tiles');
@@ -1072,7 +1229,7 @@ function home() {
   // Beside the largest tile: the week, two across, and under it the highlight (or, with no
   // highlight, what else you are reading).
   if (recall) made.append(recall);
-  else if (lists.length) made.append(listTile(...lists.shift(), 'wide'));
+  else if (lists.length) made.append(alsoTile(lists.shift()[1], 'wide'));
   else if (lead) for (const tile of made.querySelectorAll('.tile:not(.lead)')) tile.classList.add('tall');
   // The rest, under those, each across the page: what else you are reading, then what was
   // added lately. (With nothing for there, the tiles share the window's height between them.)
@@ -1080,7 +1237,7 @@ function home() {
   if (!lists.length) return [made];
   const rest = el('div', 'tiles-rest');
   // (One under the other: the last takes what height is left, and one before it shows all it has.)
-  rest.append(...lists.map(([name, list], at) => listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT)));
+  rest.append(...lists.map(([name, list], at) => (list === also ? alsoTile(list) : listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT))));
   const page = el('div', 'tiles-page');
   page.append(made, rest);
   return [page];
@@ -1257,6 +1414,7 @@ async function makeCovers() {
     }
     save();
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
+    for (const shown of document.querySelectorAll('.also-card')) if (shown.item === item) alsoCovered(shown, item);
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
   }
   coverBusy = false;
@@ -2779,7 +2937,7 @@ let dialog = null; // the dialog that is open, if any: its veil, what lies behin
 
 function closeDialog() {
   if (!dialog) return;
-  dialog.node.remove();
+  easeOut(dialog.node, 200); // (it fades where it stood, already out of reach)
   for (const part of dialog.behind) part.inert = false;
   dialog.from?.focus();
   const { shut } = dialog;
@@ -2794,6 +2952,7 @@ function openDialog(inside, high, shut) {
   closePanel();
   closeDialog();
   hideTip();
+  for (const old of document.querySelectorAll('.veil')) old.remove(); // (one still fading away goes at once)
   const node = el('div', high ? 'veil high' : 'veil');
   node.append(inside);
   node.addEventListener('mousedown', (e) => e.target === node && closeDialog()); // a press on the veil closes it
@@ -2802,6 +2961,9 @@ function openDialog(inside, high, shut) {
   const from = document.activeElement === document.body ? null : document.activeElement;
   for (const part of behind) part.inert = true;
   document.body.append(node);
+  // The veil fades in, and the dialog with it (style.css), rising a little into its place.
+  // (It has no fade of its own: two at once would let the dimmed page show through it.)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) inside.animate([{ transform: 'translateY(10px)' }, { transform: 'none' }], { duration: 420, easing: SOFT });
   dialog = { node, behind, from, shut };
 }
 
