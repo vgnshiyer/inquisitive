@@ -2,6 +2,17 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.11 - 2026-12-10
+
+Softer motion throughout, covers with nothing under them, and the percentage beside every ring.
+
+- Pages, menus, panels and dialogs arrive more slowly and softly, and a dialog fades as it closes.
+- Finished: the line draws itself from the foot of the page upward, and each month and its books light up where they stand as the line reaches them.
+- In a grid, a card is its cover alone. Pointed at, how far along it is comes up in the cover's bottom right corner: a ring in its collection's colour with the percentage beside it. On Finished, the day it was finished comes up there. A card no longer comes forward when pointed at.
+- The percentage stands beside the ring everywhere: in lists, on Home's "Continue reading" and on "Also reading".
+- Home: "Also reading" is a row of small cards, each with its cover, title and author. It holds three at the most, what was opened most recently first. "Continue reading" no longer says "Resume".
+- The window is never smaller than 1000 by 600.
+
 ## 0.2.10 - 2026-12-09
 
 Articles and PDFs get cards of their own, and what you were reading stands on its own cover's colours.
