@@ -93,5 +93,22 @@ const Article = (() => {
     return { title: item.title, author: item.author, sections: [{ path: PAGE, size: text.length || 1 }], toc: toc.length > 1 ? toc : [] };
   }
 
-  return { read, open };
+  /** The picture an article's card shows: the first in it large enough to be one (not a
+      mark, nor a face beside a name). Something a canvas can draw, or nothing if it has none. */
+  async function cover(item) {
+    const text = await window.api.library.text(item.file, PAGE);
+    const names = [...new DOMParser().parseFromString(text, 'text/html').body.querySelectorAll('img[src]')].map((picture) => picture.getAttribute('src')).filter(Boolean);
+    for (const name of [...new Set(names)].slice(0, 12)) {
+      try {
+        const from = await createImageBitmap(new Blob([await window.api.library.picture(item.file, name)]));
+        if (from.width >= 320 && from.height >= 180 && from.width / from.height < 4 && from.height / from.width < 3) return from;
+        from.close?.();
+      } catch {
+        // not a picture a canvas can draw: the next
+      }
+    }
+    return null;
+  }
+
+  return { read, open, cover };
 })();

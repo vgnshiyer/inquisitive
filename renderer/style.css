@@ -1307,14 +1307,107 @@ body[data-view='home'] #shelf-head {
   background: color-mix(in srgb, var(--tile) 92%, var(--on));
 }
 
-/* Where what you had open has a cover with a colour (app.js), the tile takes it: over the
-   ink, strongest at the corner away from the words and gone by the title. So the tile is
-   still the ink's dark in a light window and its light in a dark one, with the cover's
-   colour in it. The colour is taken at a middling lightness and with some strength to it,
-   whatever the cover's own, so that a navy cover shows on the dark tile as a pale one does. */
-.card.lead.tinted {
-  --glow: oklch(from var(--cover) clamp(0.6, l, 0.8) clamp(0.1, c, 0.17) h / 0.6);
-  background-image: linear-gradient(215deg, var(--glow), transparent 80%);
+/* What you had open has a picture (app.js), and the tile's ground is made of it: across the
+   whole of the tile, going into the tile's colour toward the words, which are at its left
+   and its foot. An article's is its picture as it is, for it has no cover to stand beside
+   the words; a book's, or a PDF's, is its cover out of focus, filling the tile and going
+   into nothing, dimmed as far as its own lightness asks (app.js) so that the words read on
+   it, and the cover itself stands over it at the right. With a picture the tile is dark
+   whatever the window's colours, as an article's card is: a picture goes into the dark, and
+   is lost going into a light. */
+@property --lit {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.card.lead.scenic {
+  --tile: #1c1c1e;
+  --on: #f5f3ee;
+  --lit: var(--tile); /* the tile's colour as it is now: lighter while pointed at */
+  position: relative;
+  isolation: isolate;
+  transition: --lit 0.16s ease;
+}
+
+.card.lead.scenic:hover,
+.card.lead.scenic:focus-visible {
+  --lit: color-mix(in srgb, var(--tile) 92%, var(--on));
+}
+
+.lead-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+/* (Out of focus, a picture thins toward its edges: it is made larger than the tile by more
+   than that, and the tile's shape cuts it.) */
+.lead-haze {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--tile);
+}
+
+.lead-haze > img {
+  position: absolute;
+  inset: -96px;
+  width: calc(100% + 192px);
+  height: calc(100% + 192px);
+  object-fit: cover;
+  opacity: 0;
+  filter: blur(48px) saturate(1.35) brightness(var(--dim, 0.5));
+  transition: opacity 0.24s ease;
+}
+
+/* (Shown once it is known how far to dim it.) */
+.lead-haze.ready > img {
+  opacity: 1;
+}
+
+.card.lead.scenic::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(to top, var(--lit) 30%, color-mix(in srgb, var(--lit) 86%, transparent) 46%, color-mix(in srgb, var(--lit) 40%, transparent) 66%, transparent 92%),
+    linear-gradient(to right, var(--lit) 0%, color-mix(in srgb, var(--lit) 70%, transparent) 30%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Over a cover out of focus there is nothing between it and the words but, while the tile
+   is pointed at, a little of the words' own light. */
+.card.lead.scenic.pictured {
+  --quiet: color-mix(in srgb, var(--on) 78%, transparent);
+}
+
+.card.lead.scenic.pictured::before {
+  background: var(--on);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.card.lead.scenic.pictured:hover::before,
+.card.lead.scenic.pictured:focus-visible::before {
+  opacity: 0.07;
+}
+
+.scenic > :not(.lead-scene, .lead-haze, .lead-cover) {
+  position: relative;
+  z-index: 2;
+}
+
+.scenic > .lead-cover,
+.card.lead.scenic.bound::after {
+  z-index: 2;
 }
 
 /* And the cover itself stands at the tile's right, over the words' foot: as wide as a third
@@ -1337,6 +1430,16 @@ body[data-view='home'] #shelf-head {
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
   object-fit: cover;
   object-position: 50% 0;
+}
+
+/* A deck's first slide stands there as it lies: wider than a cover, and much shorter. */
+.card.lead.pictured.across {
+  --wide: min(34cqw, 190px);
+}
+
+.across > .lead-cover {
+  height: auto;
+  aspect-ratio: auto; /* (its own shape) */
 }
 
 .pictured > .tile-label,
@@ -1666,10 +1769,12 @@ body[data-view='collections'] .card-shelf {
 /* ---------- a grid of cards ---------- */
 
 /* Library and Collections can show their items as cards side by side, and Finished always
-   does. A card is one size wherever it is, and as many stand in a row as fit. */
+   does. A card is one size wherever it is (an article's is wider than a book's), and as many
+   stand in a row as fit. */
 .cards.deck {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 184px);
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-start;
   gap: 24px 20px;
 }
 
@@ -1691,7 +1796,7 @@ body[data-view='collections'] .card-shelf {
 /* The book (.card-face): its cover, where its file has one, a PDF's being its first page
    (app.js); and where it has none, one made for it: over a wash of its collection's colour,
    its kind's icon and how long it is; its title, large; and who wrote it. Pointed at, it
-   rises a little, and nothing else about it changes. */
+   comes forward a little, growing from its middle, and nothing else about it changes. */
 .slab .card-face {
   position: relative;
   display: flex;
@@ -1701,12 +1806,12 @@ body[data-view='collections'] .card-shelf {
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   border-radius: 2px; /* a book's corner: all but square */
   background: color-mix(in srgb, var(--hue) var(--card-wash), var(--panel));
-  transition: transform 0.16s ease;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 .card.slab:hover .card-face,
 .card.slab:focus-visible .card-face {
-  transform: translateY(-3px);
+  transform: scale(1.03);
 }
 
 .card.slab:focus-visible {
@@ -1874,6 +1979,127 @@ body[data-view='collections'] .card-shelf {
 .slab .card-ring {
   width: 20px;
   height: 20px;
+}
+
+/* An article in a grid is not a book: its card is wider, and dark whatever the window's
+   colours, with a picture from the article (app.js) across its top, going into the dark.
+   On it, at its foot: the site it is from and how long it is, its title, and who wrote it.
+   An article with no picture has the dark and the words. Its corners are rounder than a
+   book's: it is a card. */
+.card.slab.piece,
+.card.slab.piece:hover,
+.card.slab.piece:focus-visible {
+  width: 240px;
+  border-radius: 7px;
+}
+
+.slab.piece .card-face {
+  --tile: #1c1c1e; /* its ground */
+  --on: #f5f3ee; /* what is written on it */
+  --quiet: color-mix(in srgb, var(--on) 64%, var(--tile)); /* and its quieter text */
+  justify-content: flex-end;
+  padding: 16px 16px 15px;
+  border-radius: 5px;
+  background: var(--tile);
+  color: var(--on);
+}
+
+.slab.piece .card-cover {
+  inset: -1px -1px auto;
+  height: 68%;
+  border-radius: 5px 5px 0 0;
+  outline: 0;
+  object-position: 50% 30%;
+}
+
+.slab.piece.covered .card-face::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  outline: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); /* (the card's edge, over the picture too) */
+  outline-offset: -1px;
+  background: linear-gradient(
+    to bottom,
+    transparent 14%,
+    color-mix(in srgb, var(--tile) 40%, transparent) 32%,
+    color-mix(in srgb, var(--tile) 82%, transparent) 46%,
+    color-mix(in srgb, var(--tile) 96%, transparent) 55%,
+    var(--tile) 62%
+  );
+  pointer-events: none;
+}
+
+/* A PDF has the article's card: the top of its first page across the card's top as it is,
+   in focus (a page is words: going into the dark it would be neither read nor out of the
+   way), and under it what it is. A slide, lying on its side, is there nearly whole. */
+.slab.piece.printed .card-cover {
+  height: 52%; /* (the same on every one, whatever the page's shape) */
+  background: none;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.slab.piece.printed.covered .card-face::after {
+  background: none;
+}
+
+.slab.piece .card-name,
+.slab.piece .card-head {
+  position: relative;
+  z-index: 1;
+}
+
+.slab.piece.covered .card-name {
+  display: block;
+}
+
+.slab.piece.covered .card-head {
+  display: flex;
+}
+
+.slab.piece .card-head {
+  margin-bottom: 6px;
+  color: var(--quiet);
+}
+
+.slab.piece .card-kind {
+  display: none;
+}
+
+.card-site {
+  display: none;
+}
+
+.slab.piece .card-site {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slab.piece .card-head > :last-child:not(.card-site) {
+  flex: none;
+}
+
+.slab.piece .card-title {
+  margin-bottom: 0;
+  -webkit-line-clamp: 4;
+}
+
+.slab.piece.covered .card-title {
+  -webkit-line-clamp: 3;
+}
+
+.slab.piece .card-author {
+  margin-top: 6px;
+  color: var(--quiet);
+  -webkit-line-clamp: 1;
+}
+
+.slab.piece .card-author[hidden] {
+  display: none;
 }
 
 
@@ -2292,6 +2518,33 @@ body[data-view='collections'] .card-shelf {
   scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
 }
 
+/* The list of what a search found does not end at an edge: where there is more of it past
+   its top (under the field) or its foot, its last 16px there fade out. Nothing fades at an
+   end the list is at, so a list at rest, or one short enough not to scroll, is whole. How
+   far each end fades follows how far the list is from that end (--fade-head, --fade-foot:
+   the list's own, not handed down, so that nothing in it is restyled as they move). */
+@property --fade-head { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-foot { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+@keyframes fade-head {
+  from { --fade-head: 0px; }
+  to { --fade-head: 16px; }
+}
+
+@keyframes fade-foot {
+  from { --fade-foot: 16px; }
+  to { --fade-foot: 0px; }
+}
+
+.finder:not(.lights) .finder-list,
+.search-list {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-head), #000 calc(100% - var(--fade-foot)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-head), #000 calc(100% - var(--fade-foot)), transparent);
+  animation: fade-head linear both, fade-foot linear both;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 0px 16px, calc(100% - 16px) 100%;
+}
+
 .menu-label {
   padding: 6px 7px 3px;
   color: var(--muted);
@@ -2488,11 +2741,26 @@ body[data-view='collections'] .card-shelf {
   color: var(--muted);
 }
 
+/* (The line between the field and the list is the field's, under it, so that it stays whole
+   while the list's top fades.) */
+.search-head:has(+ .search-list:not([hidden])) {
+  position: relative;
+}
+
+.search-head:has(+ .search-list:not([hidden]))::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -7px;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
 .search-list {
   max-height: min(328px, calc(84vh - 120px));
-  margin-top: 6px;
+  margin-top: 7px;
   padding-top: 6px;
-  border-top: 1px solid var(--line);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
@@ -2900,16 +3168,42 @@ body[data-view='collections'] .card-shelf {
   white-space: pre-line;
 }
 
-/* Under the list, the way to this one's sheet of highlights. */
+/* At the list's foot, the way to this one's sheet of highlights. The list runs under it to
+   the foot of the panel, and a mist between the two blurs what is beneath and washes it
+   with the panel's own ground, fully behind the words and then less and less up to where
+   the list's last line stands: as under the chat's field, nothing ends at an edge there. */
+.lights:has(> .lights-all) .finder-list {
+  padding-bottom: 50px; /* (app.js keeps the row marked from the keyboard above it) */
+}
+
+.lights:has(> .lights-all)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 50px;
+  background: color-mix(in srgb, var(--raised) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to top, #000 28px, transparent);
+  mask-image: linear-gradient(to top, #000 28px, transparent);
+  pointer-events: none;
+}
+
 .lights-all {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: calc(100% - 12px);
-  margin: 0 6px;
-  padding: 9px 8px 10px;
+  height: 36px;
+  padding: 0 8px 1px;
   border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   outline: none;
   background: none;
   color: var(--soft);

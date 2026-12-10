@@ -822,10 +822,38 @@ function card(item, dated, slab) {
     const face = el('span', 'card-face');
     face.append(name, head);
     made.append(face, shelf, ...(dated ? [] : [on]), foot);
+    if (item.kind !== 'book') pieced(made, item);
     covered(made, item);
   } else made.append(name, head, shelf, ...(dated ? [] : [on]), foot);
   wire(made, item);
   return made;
+}
+
+/** An article is not a book: its card in a grid is wider and dark, with a picture from it
+    where it has one. Over its title, the site it is from, in place of its kind's icon; and
+    who wrote it under the title, unless that is the site again. A PDF has the same card:
+    the top of its first page across the card's top, as it is, and that it is a PDF where
+    the site would be. */
+function pieced(made, item) {
+  if (made.classList.contains('piece')) return;
+  made.classList.add('piece');
+  made.classList.toggle('printed', item.kind === 'pdf');
+  const site = item.kind === 'pdf' ? KINDS.pdf : siteOf(item);
+  if (site) made.querySelector('.card-kind').after(el('span', 'card-site', site));
+  made.querySelector('.card-author').hidden = !item.author || item.author === site;
+}
+
+/** Whether a kept first page lies on its side: a slide, not a sheet. */
+const lying = (picture) => picture.naturalWidth >= picture.naturalHeight * 1.2;
+
+/** The site an article is from: its name as the page gave it, or the address's. */
+function siteOf(item) {
+  if (item.site) return item.site;
+  try {
+    return new URL(item.address).hostname.replace(/^www\./, '');
+  } catch {
+    return item.author || '';
+  }
 }
 
 /** How far through an item you are, as a ring: as much of it drawn as has been read, from
@@ -1059,12 +1087,14 @@ function home() {
 }
 
 // ---------- covers ----------
-// A card in a grid is its book's cover, and Home's largest tile shows the cover and takes its colour. A
+// A card in a grid is its book's cover, and Home's largest tile shows the cover over a ground made of it. A
 // PDF's cover is its first page. Each is made once from the file itself, the first time its
 // card or that tile is drawn, and kept in the library (Covers/, library.js); the item is told
 // what came of it (`cover`): the cover's colour ('#1c2541'); 'plain' for a cover with no
-// colour to speak of, a page of words; 'none' where the book has no cover. What has none (an
-// article never has) keeps the cover made for it: its name on its collection's colour.
+// colour to speak of, a page of words; 'none' where the book has no cover. What has none
+// keeps the cover made for it: its name on its collection's colour. An article's is the
+// first picture in it large enough to be one, and its card shows it over the card's own
+// dark, not as a book's cover (an article with no such picture has the dark alone).
 
 const COVER_HEIGHT = 640; // how tall a kept cover is, in pixels: a little over twice as tall as it is shown
 const covering = []; // the items whose covers are yet to be made: one at a time
@@ -1079,7 +1109,7 @@ function covered(made, item) {
   const picture = el('img', 'card-cover');
   picture.alt = '';
   picture.draggable = false;
-  whole(picture, item);
+  if (item.kind === 'book') whole(picture, item); // (an article's picture, and a PDF's first page, fill their place from the top)
   picture.src = 'book://c/' + encodeURIComponent(item.file);
   // A cover that is no longer where it was kept is made again, and the card shown as it
   // would be without one until then.
@@ -1096,28 +1126,89 @@ function covered(made, item) {
   made.setAttribute('aria-label', [item.title, item.author].filter(Boolean).join(', ')); // (the cover says it to the eye only)
 }
 
-/** Gives Home's largest tile its item's cover, standing at its right, and the cover's colour
-    where it has one (and asks for the cover to be made if it has not been yet). */
+/** Gives Home's largest tile its item's picture (and asks for it to be made if it has not
+    been yet). An article's is the tile's ground. A book's cover, or a PDF's first page,
+    stands at the tile's right, and the tile's ground is the same picture out of focus:
+    unless it is a PDF's page and most of it has no colour, a page of words, which stands
+    on the tile's own dark. */
 function tinted(made, item) {
   if (item.cover === undefined) return void wantCover(item);
-  if (item.cover === 'none' || !item.file || made.querySelector('.lead-cover')) return;
-  const picture = el('img', 'lead-cover');
-  picture.alt = '';
-  picture.draggable = false;
-  whole(picture, item);
-  picture.src = 'book://c/' + encodeURIComponent(item.file);
-  picture.addEventListener('error', () => {
-    picture.remove();
-    made.classList.remove('pictured', 'tinted', 'bound');
+  if (item.cover === 'none' || !item.file || made.querySelector('.lead-cover, .lead-scene')) return;
+  const from = 'book://c/' + encodeURIComponent(item.file);
+  const shown = (name) => {
+    const picture = el('img', name);
+    picture.alt = '';
+    picture.draggable = false;
+    picture.src = from;
+    return picture;
+  };
+  const scene = item.kind === 'article' ? shown('lead-scene') : el('span', 'lead-haze');
+  const cover = item.kind === 'article' ? null : shown('lead-cover');
+  if (cover) {
+    scene.append(shown(''));
+    whole(cover, item);
+    // (A first page kept before it was asked which way it lies is asked now, once.)
+    if (item.kind === 'pdf' && !item.across) {
+      cover.addEventListener('load', () => {
+        if (!lying(cover)) return;
+        item.across = true;
+        save();
+        made.classList.add('across');
+      });
+    }
+    // (Shown once it is known how far to dim it: at once, if it has been worked out before.
+    // A cover with no colour to speak of is not shown at all.)
+    const lay = (dim) => {
+      if (!dim) return;
+      scene.style.setProperty('--dim', dim);
+      scene.classList.add('ready');
+    };
+    if (shades.has(item.file)) lay(shades.get(item.file));
+    else shadeOf(item).then(lay, () => lay('0.5'));
+  }
+  // A picture that is no longer where it was kept is made again, and the tile shown as it
+  // would be without one until then.
+  (cover ?? scene).addEventListener('error', () => {
+    scene.remove();
+    cover?.remove();
+    made.classList.remove('scenic', 'pictured', 'bound', 'across');
+    shades.delete(item.file);
     delete item.cover;
     wantCover(item);
   });
-  made.append(picture);
-  made.classList.add('pictured');
+  made.append(scene, ...(cover ? [cover] : []));
+  made.classList.add('scenic');
+  made.classList.toggle('pictured', Boolean(cover));
   made.classList.toggle('bound', item.kind === 'book');
-  if (!/^#[0-9a-f]{6}$/.test(item.cover)) return;
-  made.style.setProperty('--cover', item.cover);
-  made.classList.add('tinted');
+  made.classList.toggle('across', Boolean(cover && item.across)); // (a slide stands as it lies)
+}
+
+const shades = new Map(); // a cover's file, and how far it is dimmed as the ground of Home's largest tile
+const GREY = 0.5; // how much of a PDF's first page has no colour, of the whole, for it to be left out of that ground
+
+/** How far a cover is dimmed to be that ground: a pale cover a good deal, so that what is
+    written on it in a light colour reads, and a dark one not at all; '' for a PDF's page
+    most of which has no colour, which out of focus is only grey. (Taken from the kept bytes, as
+    a wide cover's ground is: the window cannot read a picture it shows.) */
+async function shadeOf(item) {
+  const from = await createImageBitmap(new Blob([await window.api.library.cover(item.file)], { type: 'image/jpeg' }));
+  const few = new OffscreenCanvas(16, 16);
+  const pen = few.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(from, 0, 0, few.width, few.height);
+  const tall = from.height > from.width;
+  from.close?.();
+  const { data } = pen.getImageData(0, 0, few.width, few.height);
+  // (Of a cover that stands taller than the tile is wide, it is the middle half that fills the tile.)
+  let [light, grey] = [0, 0];
+  const [first, last] = tall ? [4, 12] : [0, 16];
+  for (let at = first * few.width * 4; at < last * few.width * 4; at += 4) {
+    light += 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
+    if (Math.max(data[at], data[at + 1], data[at + 2]) - Math.min(data[at], data[at + 1], data[at + 2]) < 0.08 * 255) grey++;
+  }
+  const count = (last - first) * few.width;
+  const dim = item.kind === 'pdf' && grey / count > GREY ? '' : Math.min(1, Math.max(0.34, 92 / Math.max(1, light / count))).toFixed(2);
+  shades.set(item.file, dim);
+  return dim;
 }
 
 const grounds = new Map(); // a wide cover's file, and the colour it stands on
@@ -1149,7 +1240,7 @@ function whole(picture, item) {
 }
 
 function wantCover(item) {
-  if (SAMPLING || !item.file || item.kind === 'article' || coverTried.has(item)) return;
+  if (SAMPLING || !item.file || coverTried.has(item)) return;
   coverTried.add(item);
   covering.push(item);
   if (!coverBusy) makeCovers();
@@ -1175,12 +1266,16 @@ async function makeCovers() {
 async function makeCover(item) {
   let from; // the cover as the file has it: something a canvas can draw
   if (item.kind === 'pdf') from = await Pdf.cover(item, COVER_HEIGHT);
-  else {
+  else if (item.kind === 'article') {
+    from = await Article.cover(item);
+    if (!from) return 'none';
+  } else {
     const found = await Book.cover(item);
     if (!found) return 'none';
     from = await createImageBitmap(new Blob([await window.api.library.picture(item.file, found.path)], { type: found.kind }));
   }
   if (!from.width || !from.height) return 'none';
+  if (item.kind === 'pdf' && from.width >= from.height * 1.2) item.across = true; // (a slide, not a sheet: `lying`)
   const height = Math.min(COVER_HEIGHT, from.height);
   const small = new OffscreenCanvas(Math.max(1, Math.round((from.width * height) / from.height)), height);
   const pen = small.getContext('2d');
@@ -4972,9 +5067,11 @@ async function openLights() {
     if (!show) return;
     const box = rows[at].getBoundingClientRect();
     const frame = list.getBoundingClientRect();
-    if (show === 'middle') list.scrollTop += box.top - frame.top - (frame.height - box.height) / 2;
+    // (The list's foot is under "View all" and its mist, style.css: a row is in sight above that.)
+    const foot = frame.bottom - (parseFloat(getComputedStyle(list).paddingBottom) || 0);
+    if (show === 'middle') list.scrollTop += box.top - frame.top - (foot - frame.top - box.height) / 2;
     else if (box.top < frame.top) list.scrollTop += box.top - frame.top;
-    else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom;
+    else if (box.bottom > foot) list.scrollTop += box.bottom - foot;
   };
   node.addEventListener('keydown', (e) => {
     if (!rows.length) return;
