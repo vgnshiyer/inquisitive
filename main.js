@@ -1,4 +1,4 @@
-const { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeTheme, net, screen, shell } = require('electron');
+const { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -320,6 +320,10 @@ app.whenReady().then(() => {
   }
   // Run from source, the Dock would show Electron's own icon; this gives it the app's.
   if (process.platform === 'darwin' && !app.isPackaged) app.dock.setIcon(path.join(__dirname, 'assets', 'icon.png'));
+  // Command-R would start the window's page afresh, and close whatever was open in it. The
+  // menus are the usual ones, less View's Reload and Force Reload and their shortcuts.
+  for (const top of Menu.getApplicationMenu()?.items ?? [])
+    for (const item of top.submenu?.items ?? []) if (['reload', 'forcereload'].includes(item.role)) item.enabled = item.visible = false;
   library.listen();
   assistant.listen();
   connections.listen();

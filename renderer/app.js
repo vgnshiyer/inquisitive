@@ -326,6 +326,8 @@ const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: '
 // How those two pages lay their items out: as a list, or as a grid of cards. (Kept.)
 const LAYS = [['list', 'List'], ['grid', 'Grid']];
 let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
+let shelfScene = null; // the bookshelf's scene (shelf3d.js), once it has been read (after this file); nothing where the window cannot draw one
+let wall = null; // the bookshelf, while it is open: its element, where its shelves stand, and the shelves
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
 let palette = null; // the collection whose colours are laid out to choose from, if any
@@ -538,6 +540,12 @@ function leaveLights() {
 }
 
 function drawCrumbs() {
+  // (The bookshelf has the window too: the way back from it, to the page it was opened from.)
+  if (wall) {
+    const back = el('button', 'step', tab.name);
+    back.addEventListener('click', closeWall);
+    return $('crumbs').replaceChildren(back, el('span', 'sep', '/'), el('span', 'here', 'Bookshelf'));
+  }
   // (The sheet of highlights has the window, as a book has: the way back from it is here.)
   if (!open && tab.lights) {
     const back = el('button', 'step long', seaFrom?.item?.title ?? TABS.find((entry) => entry.id === seaFrom?.tab)?.name ?? TABS[0].name);
@@ -975,6 +983,153 @@ function grid(list, dated, deck) {
   return made;
 }
 
+// ---------- the bookshelf ----------
+
+// The library's books on one wall of shelves that has the whole window: every book in sight
+// at once, as small as that takes, standing spine out in a lit scene (shelf3d.js). It is
+// for looking at, and for a picture of it to keep or to show; List and Grid are for finding
+// things. The books arrive from the right and put themselves in order as it opens. A click
+// draws one out and turns its cover to face you; another click puts it back. They stand by
+// collection or by author, and go over to their new places when that is changed.
+import('./shelf3d.js').then(
+  (made) => (shelfScene = made),
+  () => {},
+);
+const WALL_BY = [['collection', 'Collection'], ['author', 'Author']];
+let wallBy = localStorage.getItem('wall') === 'author' ? 'author' : 'collection';
+
+/** The books in the order the wall stands them: by collection (the collections in their
+    order on the rail, and after them what is in none), or by author; within each, by
+    author and then by title. */
+function wallBooks(by = wallBy) {
+  const books = items.filter((item) => item.kind === 'book');
+  const title = (item) => (item.title ?? '').toLocaleLowerCase();
+  const author = (item) => (item.author ?? '').toLocaleLowerCase();
+  const named = (a, b) => !author(a) - !author(b) || author(a).localeCompare(author(b)) || title(a).localeCompare(title(b)); // (those with no author last)
+  const place = (item) => (by === 'author' ? 0 : collections.findIndex((entry) => entry.id === item.collection) + 1 || collections.length + 1);
+  return books.sort((a, b) => place(a) - place(b) || named(a, b));
+}
+
+/** Stands the wall's books (afresh, or the same ones in another order, which they go over
+    to), as large as lets every one of them be in sight in the room there is. */
+function drawWall() {
+  const books = wallBooks();
+  if (!books.length) return closeWall(); // (the last of them has been removed)
+  const room = wall.stand.getBoundingClientRect();
+  // (As small for one order as for the other, so that changing the order only moves them.)
+  const { zoom, wide } = shelfScene.walled(WALL_BY.map(([by]) => wallBooks(by)), room.width, room.height);
+  shelfScene.zoomTo(zoom);
+  const shelf = shelfScene.shelf3d(books, { wide, pick: null }); // (a click on a book drawn out puts it back: nothing is opened from here)
+  if (!shelf) return closeWall(); // (the window can no longer draw one)
+  const fresh = shelf !== wall.shelf;
+  if (fresh) {
+    wall.shelf?.remove();
+    wall.shelf = shelf;
+    wall.stand.append(shelf);
+  }
+  if (shelf.style.width !== wide + 'px') {
+    shelf.style.width = wide + 'px';
+    shelf.relay();
+  }
+  // It stands in the middle of its room.
+  const { rows, across } = shelf.extent();
+  const high = rows * 276 + (rows - 1) * 56; // (a row's height and the room between two: .tomes3d-row, .tomes3d)
+  if (fresh) shelf.style.transition = 'none'; // (it is there from the first: only a change of order slides it)
+  shelf.style.transform = `translate(${Math.round((room.width - across * zoom) / 2)}px, ${Math.round((room.height - high * zoom) / 2)}px) scale(${zoom})`;
+  wall.made.style.setProperty('--wall-zoom', zoom);
+  if (fresh) requestAnimationFrame(() => (shelf.style.transition = ''));
+  return fresh;
+}
+
+function openWall() {
+  if (wall || !shelfScene || !items.some((item) => item.kind === 'book')) return;
+  closeMenu();
+  const made = el('div');
+  made.id = 'wall';
+  made.setAttribute('role', 'dialog');
+  made.setAttribute('aria-label', 'Bookshelf');
+  made.tabIndex = -1;
+  const stand = el('div', 'wall-stand');
+  // Under the shelves: the order the books stand in, and a picture of the wall to keep.
+  const bar = el('div', 'wall-bar');
+  const by = el('div', 'seg');
+  by.setAttribute('role', 'group');
+  by.setAttribute('aria-label', 'Arrange by');
+  for (const [id, name] of WALL_BY) {
+    const pill = el('button', 'pill', name);
+    pill.type = 'button';
+    pill.setAttribute('aria-pressed', String(id === wallBy));
+    pill.addEventListener('click', () => {
+      if (wallBy === id) return;
+      wallBy = id;
+      localStorage.setItem('wall', id);
+      [...by.children].forEach((other) => other.setAttribute('aria-pressed', String(other === pill)));
+      drawWall();
+    });
+    by.append(pill);
+  }
+  const keep = el('button', 'wall-keep');
+  keep.type = 'button';
+  keep.append(el('span', 'icon'), el('span', '', 'Save picture'));
+  keep.addEventListener('click', keepWall);
+  bar.append(by, keep);
+  made.append(stand, bar);
+  // What is behind it is out of reach while it is open: all but the top bar, which lies
+  // over it and keeps out of sight as it does over the sheet of highlights. The way back is there.
+  const behind = [...document.body.children].filter((other) => !other.inert && other.tagName !== 'SCRIPT' && !['top', 'mist'].includes(other.id));
+  for (const other of behind) other.inert = true;
+  document.body.append(made);
+  wall = { made, stand, shelf: null, behind };
+  document.body.dataset.wall = '';
+  shy(true);
+  drawCrumbs();
+  window.addEventListener('resize', drawWall);
+  if (drawWall()) wall.shelf.arrive();
+  made.focus({ preventScroll: true });
+}
+
+function closeWall() {
+  if (!wall) return;
+  window.removeEventListener('resize', drawWall);
+  for (const other of wall.behind) other.inert = false;
+  wall.made.remove();
+  wall = null;
+  shelfScene.zoomTo(1);
+  delete document.body.dataset.wall;
+  shy(Boolean(tab.lights));
+  drawCrumbs();
+}
+
+/** The wall as a picture, as it stands now: its shelves on its ground, and nothing else of
+    the window. */
+function wallPicture() {
+  const room = wall.made.getBoundingClientRect();
+  const dots = devicePixelRatio;
+  const sheet = el('canvas');
+  sheet.width = Math.round(room.width * dots);
+  sheet.height = Math.round(room.height * dots);
+  const pen = sheet.getContext('2d');
+  pen.fillStyle = getComputedStyle(wall.made).backgroundColor;
+  pen.fillRect(0, 0, sheet.width, sheet.height);
+  for (const view of wall.made.querySelectorAll('.tomes3d-view')) {
+    if (!view.width) continue;
+    const at = view.getBoundingClientRect();
+    pen.drawImage(view, (at.left - room.left) * dots, (at.top - room.top) * dots, at.width * dots, at.height * dots);
+  }
+  return sheet;
+}
+
+/** Saves that picture: the Mac asks where to keep it. */
+function keepWall() {
+  wallPicture().toBlob((picture) => {
+    const link = el('a');
+    link.href = URL.createObjectURL(picture);
+    link.download = 'My library.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }, 'image/png');
+}
+
 /** Over the Library's list: what each part of a line is. (Its parts are named as a card's
     are, so that each drops away with the part it stands over.) */
 function listHead() {
@@ -1257,6 +1412,7 @@ async function makeCovers() {
     }
     save();
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
+    shelfScene?.covered(item); // (and on the bookshelf)
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
   }
   coverBusy = false;
@@ -1777,11 +1933,22 @@ function shelfTools(look) {
     lays.append(pill);
   }
   made.append(lays);
+  // And the bookshelf: the library's books on a wall of shelves (where there are books, and
+  // the window can draw them).
+  const shelf = el('button', 'wall-open');
+  shelf.type = 'button';
+  shelf.dataset.tip = 'Bookshelf';
+  shelf.setAttribute('aria-label', 'Bookshelf');
+  shelf.append(el('span', 'icon'));
+  shelf.addEventListener('click', openWall);
+  shelf.hidden = !items.some((item) => item.kind === 'book');
+  made.append(shelf);
   // The page is drawn again at each choice, but these stay where they are and are only
   // brought into line with it: so the strip's dark piece slides to the kind chosen, as
   // Settings' do.
   made.look = look;
   made.sync = () => {
+    shelf.hidden = !items.some((item) => item.kind === 'book');
     [...lays.children].forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.lay === lay)));
     [...kinds.children].forEach((pill, i) => pill.setAttribute('aria-pressed', String(FILTERS[i][0] === look.kind)));
     button.setAttribute('aria-label', 'Sort: ' + sortOf(look.sort)[1]);
@@ -3032,6 +3199,7 @@ async function addArticle(address) {
 function drawShelf() {
   save();
   drawRail(); // (the collections may have changed: the rail lists them, and marks the one shown by itself)
+  if (wall) drawWall(); // (and the bookshelf, if it is open, stands what there now is)
   // Home greets you in place of its name, with the day beside the greeting. Beside
   // Library's and Collections' names are the kinds to show and the order to put them in
   // (with nothing in the library there is nothing to filter or sort).
@@ -5122,7 +5290,7 @@ let zone = 'none'; // where the pointer is: 'top', 'foot' or 'none'
     panel, the highlights or the contents hang from it. */
 function settle() {
   if (open) reveal(Boolean(panel || menu || finder || lister) || zone === 'top', zone === 'foot');
-  else if (tab.lights) reveal(zone === 'top', false);
+  else if (tab.lights || wall) reveal(zone === 'top', false);
 }
 
 /** The sheet of highlights has the whole window as a book has, and its bar keeps out of
@@ -7050,6 +7218,8 @@ window.addEventListener('keydown', (e) => {
   else if (finder || find) endFind(); // or find: its panel, and what it marked on the page,
   else if (lister) closeLights(); // or the list of highlights,
   else if (talk) closeChat(); // or the chat,
+  else if (wall && wall.shelf?.querySelector('.tome3d-key.out')) wall.shelf.pose(0, ''); // or puts back a book drawn out on the bookshelf,
+  else if (wall) closeWall(); // or closes the bookshelf,
   else if (open) showLibrary(); // or what is being read,
   else if (tab.lights && seaFind?.on()) seaFind.close(); // or the sheet's find,
   else if (tab.lights) leaveLights(); // or the sheet of highlights,

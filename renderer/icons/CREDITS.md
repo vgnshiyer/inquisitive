@@ -6,3 +6,5 @@ Changed from the original:
 - settings-minimalistic-bold.svg is framed 0.43 further right than Solar's, which draws it that far off the middle of its square: so it stands where the linear one does.
 - In add-circle-linear.svg the plus is drawn larger inside its circle.
 - In chat-round-like-linear.svg the heart is filled, where Solar's is a line; the shapes are Solar's.
+
+One icon is from another set: books-phosphor.svg is "books" from Phosphor Icons (https://phosphoricons.com), used under the MIT licence (https://github.com/phosphor-icons/core/blob/main/LICENSE). Its shapes are unchanged.

@@ -382,28 +382,28 @@ body[data-screen='reading'] #rail-toggle {
   display: none;
 }
 
-/* While reading, and on the sheet of highlights, the bar lies over the top of the page and
+/* While reading, on the sheet of highlights and over the bookshelf, the bar lies over the top of the page and
    keeps out of sight until the pointer comes up to it (app.js marks the body), or the
    keyboard reaches one of its buttons. */
-body:is([data-screen='reading'], [data-view='highlights']) #top {
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall]) #top {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
-body:is([data-screen='reading'], [data-view='highlights'])[data-bar='shown'] #top,
-body:is([data-screen='reading'], [data-view='highlights']) #top:focus-within {
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall])[data-bar='shown'] #top,
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall]) #top:focus-within {
   opacity: 1;
 }
 
 /* The mist comes and goes with it. (It is not inside the bar, because a thing that is fading
    cannot blur what is behind it: it would show only the wash until it had quite arrived.) */
-body:is([data-screen='reading'], [data-view='highlights']) #mist {
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall]) #mist {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
-body:is([data-screen='reading'], [data-view='highlights'])[data-bar='shown'] #mist,
-body:is([data-screen='reading'], [data-view='highlights']):has(#top:focus-within) #mist {
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall])[data-bar='shown'] #mist,
+body:is([data-screen='reading'], [data-view='highlights'], [data-wall]):has(#top:focus-within) #mist {
   opacity: 1;
 }
 
@@ -1763,6 +1763,266 @@ body[data-view='collections'] .card-shelf {
 @container (max-width: 420px) {
   .card-author {
     display: none;
+  }
+}
+
+/* ---------- the bookshelf ---------- */
+
+/* The library's books on a wall of shelves, over the whole window (app.js: openWall). The
+   shelves are a lit scene, made at life size and shown as much smaller as fits every book
+   in sight (--wall-zoom). */
+#wall {
+  position: fixed;
+  inset: 0;
+  z-index: 5; /* over the page, the rail and the top bar; under menus, dialogs and tips */
+  outline: none;
+  background: var(--panel);
+  animation: wall-in 0.2s ease;
+}
+
+@keyframes wall-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The top bar lies over it, out of sight until the pointer comes up to it, as over the
+   sheet of highlights: the way back is there, and nothing else of the library's. */
+body[data-wall] #mist {
+  z-index: 6;
+}
+
+body[data-wall] #top {
+  z-index: 7;
+}
+
+body[data-wall] :is(#rail-toggle, #library-tools) {
+  display: none;
+}
+
+/* Where the shelves stand: clear of the top bar above and of its own bar beneath. */
+.wall-stand {
+  position: absolute;
+  inset: 64px 56px 112px;
+}
+
+#wall .tomes3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  transform-origin: 0 0;
+  transition: transform 0.4s cubic-bezier(0.3, 0, 0.2, 1); /* (in another order its rows may be longer or shorter: it stays in the middle) */
+}
+
+/* A row's picture comes in from a little to the right as it comes into sight, slowly: its
+   books are drawing up from that side meanwhile (shelf3d.js: arrive). Each row a moment
+   after the one above. */
+#wall .tomes3d-view {
+  transform: translateX(calc(44px / var(--wall-zoom, 1)));
+}
+
+#wall .tomes3d-view.shown {
+  transform: none;
+  transition: opacity 0.6s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+#wall .tomes3d-row:nth-child(2) .tomes3d-view.shown { transition-delay: 0.11s; }
+#wall .tomes3d-row:nth-child(3) .tomes3d-view.shown { transition-delay: 0.22s; }
+#wall .tomes3d-row:nth-child(4) .tomes3d-view.shown { transition-delay: 0.33s; }
+#wall .tomes3d-row:nth-child(n + 5) .tomes3d-view.shown { transition-delay: 0.44s; }
+
+/* Under a book drawn out, its name and how far through it you are, at the size they are
+   read at however small the book is shown. */
+#wall .tome-under {
+  margin-top: calc(12px / var(--wall-zoom, 1));
+  transform: translateX(-50%) scale(calc(1 / var(--wall-zoom, 1)));
+  transform-origin: 50% 0;
+}
+
+/* Under the shelves: the order the books stand in, and the picture to keep. */
+.wall-bar {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+#wall .wall-bar > .seg {
+  margin: 0;
+}
+
+.wall-bar > .seg button {
+  flex: none;
+  width: 92px;
+}
+
+/* (as the sort button is, beside a page's name) */
+.wall-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink);
+  transition: background-color 0.12s ease;
+}
+
+.wall-keep:hover {
+  background: var(--press);
+}
+
+.wall-keep .icon {
+  width: 16px;
+  height: 16px;
+  background: var(--soft);
+  mask-image: url(icons/download-minimalistic-linear.svg);
+}
+
+/* The button that opens it, beside List and Grid: round, on the ground the strips have. */
+.wall-open {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--soft);
+  transition: background-color 0.12s ease;
+}
+
+.wall-open[hidden] {
+  display: none;
+}
+
+.wall-open:hover {
+  background: var(--press);
+  color: var(--ink);
+}
+
+.wall-open .icon {
+  width: 18px;
+  height: 18px;
+  mask-image: url(icons/books-phosphor.svg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #wall {
+    animation: none;
+  }
+
+  #wall .tomes3d,
+  #wall .tomes3d-view.shown {
+    transition: none;
+  }
+}
+
+/* The shelf as a lit scene (shelf3d.js): rows the size the books take, and over each the
+   picture of it, which reaches past it for the shadows and takes no clicks of its own. */
+.tomes3d {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  padding: 10px 0 48px; /* (under a heading, near it as cards are and a little more: one turned stands taller) */
+}
+
+.tomes3d-row {
+  position: relative;
+  height: 276px;
+}
+
+.tomes3d-view {
+  position: absolute;
+  top: -40px;
+  left: -90px;
+  opacity: 0; /* (out of sight until its books are made: shelf3d.js) */
+  pointer-events: none;
+}
+
+.tomes3d-view.shown {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tomes3d-view.shown {
+    transition: none;
+  }
+}
+
+/* A book's place in its row: what the keys reach, and what its ring hangs under. */
+.tome3d-key {
+  position: absolute;
+  top: 0;
+  height: 276px;
+  border-radius: 2px;
+  outline: none;
+  pointer-events: none;
+}
+
+.tome3d-key:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 3px;
+}
+
+/* What is under it is there only while the book is drawn out: it comes in where it is to
+   be once the book has turned, and goes at once. A book pointed at shows nothing under it. */
+.tome3d-key .tome-under {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: 14px;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tome3d-key.out .tome-under {
+  opacity: 1;
+  animation: tome3d-named 0.25s ease 0.3s both;
+}
+
+@keyframes tome3d-named {
+  from {
+    opacity: 0;
+  }
+}
+
+.tome3d-key .tome-under {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Its name, before the ring: there once it has been drawn out. */
+.tome3d-name {
+  display: none;
+  max-width: 190px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-size);
+  text-overflow: ellipsis;
+}
+
+.tome3d-key.out .tome3d-name {
+  display: block;
+}
+
+.tome3d-key:not([data-hue='7']) .ring-done {
+  stroke: var(--hue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tome3d-key.out .tome-under {
+    animation: none;
   }
 }
 
