@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.12 - 2026-12-10
+
+The app's asterisk marks each month on Finished, and Home's "Continue reading" loses the gap at its foot.
+
+- Finished: each month's mark on the line is the asterisk of the app's name, in a quiet grey, where a dark dot stood. Where the year turns, the mark is still a small dot.
+- Home: on "Continue reading", who wrote it and how far along you are share one line at the foot of the tile. The empty row that "Resume" left behind is gone.
+
 ## 0.2.11 - 2026-12-10
 
 Softer motion throughout, covers with nothing under them, and the percentage beside every ring.
