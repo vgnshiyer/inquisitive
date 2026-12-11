@@ -1136,7 +1136,7 @@ body[data-view='home'] #shelf-head {
 .also-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); /* (three across in the narrowest window) */
-  gap: 24px;
+  gap: 12px;
   margin-top: 10px;
 }
 

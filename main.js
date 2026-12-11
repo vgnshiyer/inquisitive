@@ -1,4 +1,4 @@
-const { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeTheme, net, screen, shell } = require('electron');
+const { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -326,6 +326,17 @@ app.whenReady().then(() => {
   assistant.listen();
   connections.listen();
   chats.listen();
+  // The menu bar is the usual one, but for View: the window is not a page to load again, so
+  // it has no Reload and no Force Reload, and Command-R does nothing.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'fileMenu' },
+      { role: 'editMenu' },
+      { label: 'View', submenu: [{ role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+      { role: 'windowMenu' },
+    ]),
+  );
   createWindow();
   app.on('activate', () => {
     if (!win) createWindow();
