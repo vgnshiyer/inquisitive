@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.14 - 2026-12-11
+
+Contents shows the page each chapter begins on, and switching between pages and scrolling no longer stalls.
+
+- Contents: in a PDF, and in a book read in pages, each entry has its page number at the end of its row. A book's are the app's own pages, the same as the number under the page: they come in as the pages are counted, and change with the size of the text and of the window. A book read by scrolling has none.
+- Reading: switching a long book from pages to scrolling held the window for most of a second, because the whole book had been put on the page to count its pages. Only what you are reading is kept there now, and the switch is immediate.
+
 ## 0.2.13 - 2026-12-10
 
 Command-R no longer reloads the window, and the cards under "Also reading" stand closer together.
