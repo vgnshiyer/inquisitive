@@ -1578,9 +1578,9 @@ body[data-view='home'] #shelf-head {
   aspect-ratio: auto; /* (its own shape) */
 }
 
+/* (The tile's last line is under the cover, and runs the tile's width.) */
 .pictured > .tile-label,
-.pictured > .lead-title,
-.pictured > .lead-by {
+.pictured > .lead-title {
   margin-right: calc(var(--wide) + 22px);
 }
 
@@ -1599,19 +1599,25 @@ body[data-view='home'] #shelf-head {
   -webkit-line-clamp: 3;
 }
 
+/* The tile's last line: who wrote it and what it is, and at its right how far you are. It is
+   as tall as the ring, and the words are a little shorter than that: so it stands 6px under
+   the title, for the words to stand 8px under it. */
+.lead-foot {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-top: 6px;
+}
+
 .lead-by {
-  margin-top: 8px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.lead-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end; /* (the ring alone: the whole tile opens the item, and needs no button) */
-  min-height: 28px;
-  margin-top: 22px;
+  text-align: left;
 }
 
 /* How far you are: the ring a card has, larger, in what the tile is written in. */
@@ -2436,8 +2442,8 @@ body[data-view='collections'] .card-shelf {
    by row and is one line, since the rows touch (what parts one month from the next is under
    its cards). It gives way a little around each mark, so the mark needs no ground of its own. */
 .timeline {
-  --mark: 9px; /* a month's mark */
-  --mark-top: 6px; /* from the top of the row: level with the middle of the name */
+  --mark: 12px; /* a month's mark */
+  --mark-top: 4.5px; /* from the top of the row: level with the middle of the name */
   display: grid;
   grid-template-columns: max-content 30px minmax(0, 1fr);
 }
@@ -2464,15 +2470,24 @@ body[data-view='collections'] .card-shelf {
     linear-gradient(var(--line), var(--line)) center calc(var(--mark-top) + var(--mark) + 5px) / 1px 100% no-repeat;
 }
 
+/* A month's mark is the app's own: the asterisk of its name, as a letter in the logo's face
+   (see .icon.asterisk), and dim, so that the months' names and the covers lead. The letter
+   stands 0.0835em under the top of its line and is 0.514em tall (see .chat-logo): it is
+   sized and placed by those, so that --mark is its height and --mark-top its top. It grows
+   from its own middle as the line reaches it (app.js). */
 .era-mark::before {
-  content: '';
+  content: '*';
   position: absolute;
-  top: var(--mark-top);
-  left: calc(50% - var(--mark) / 2);
-  width: var(--mark);
-  height: var(--mark);
-  border-radius: 50%;
-  background: var(--ink);
+  top: calc(var(--mark-top) - 0.0835em);
+  left: calc(50% - 1em);
+  width: 2em;
+  color: var(--muted);
+  font: 700 calc(var(--mark) / 0.514) / 1 'Fraunces Logo', var(--font-title);
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
+  text-align: center;
+  transform-origin: 50% 0.34em;
+  pointer-events: none;
 }
 
 /* (Above the first mark there is nothing for the line to come from.) */
@@ -2496,7 +2511,14 @@ body[data-view='collections'] .card-shelf {
 }
 
 .era-turn .era-mark::before {
+  content: '';
+  top: var(--mark-top);
+  left: calc(50% - var(--mark) / 2);
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: 50%;
   background: var(--muted);
+  transform-origin: center;
 }
 
 .era-year {
@@ -2519,6 +2541,10 @@ body[data-view='collections'] .card-shelf {
   }
 
   .era-mark::before {
+    left: calc(4.5px - 1em);
+  }
+
+  .era-turn .era-mark::before {
     left: calc(4.5px - var(--mark) / 2);
   }
 

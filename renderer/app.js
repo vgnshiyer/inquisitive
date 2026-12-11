@@ -1101,16 +1101,17 @@ function begin(line) {
   return made;
 }
 
-/** Home's largest tile: what you had open last. Its title, large; who wrote it and what it
-    is; and at its foot, to the right, the ring showing how far you are. The whole of it
-    opens the item, as a card does (it is one), so it has no button of its own. */
+/** Home's largest tile: what you had open last. Its title, large; and under it, on one line
+    at the tile's foot, who wrote it and what it is, with the ring showing how far you are at
+    the line's right. The whole of it opens the item, as a card does (it is one), so it has
+    no button of its own. */
 function leadTile(item) {
   const made = el('button', 'card tile lead');
   made.type = 'button';
   made.dataset.hue = hueOf(item);
   const foot = el('span', 'lead-foot');
-  foot.append(placed(item));
-  made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), foot);
+  foot.append(el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), placed(item));
+  made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), foot);
   wire(made, item);
   tinted(made, item);
   return made;
