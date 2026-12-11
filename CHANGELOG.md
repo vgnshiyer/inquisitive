@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.13 - 2026-12-10
+
+Command-R no longer reloads the window, and the cards under "Also reading" stand closer together.
+
+- Command-R and Command-Shift-R do nothing: Reload and Force Reload are gone from the View menu. The rest of the menu bar is as it was.
+- Home: the cards under "Also reading" stand 12 points apart, where they stood 24.
+
 ## 0.2.12 - 2026-12-10
 
 The app's asterisk marks each month on Finished, and Home's "Continue reading" loses the gap at its foot.
