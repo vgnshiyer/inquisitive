@@ -2824,6 +2824,24 @@ body[data-view='collections'] .card-shelf {
   text-overflow: ellipsis;
 }
 
+/* A number after a name, at the row's end, as a chapter's page is: quiet, as the number
+   before a name is, and wide enough for four figures from the first (the pages of a book
+   are counted while the menu is open, and the menu is not to change width as they come). */
+.menu-page {
+  flex: none;
+  min-width: 4ch;
+  margin-left: 8px;
+  color: color-mix(in srgb, currentColor 60%, transparent);
+  font-family: var(--font-mono);
+  font-size: calc(var(--text-size) - 2px);
+  letter-spacing: 0;
+  text-align: right;
+}
+
+.menu-item.on .menu-page {
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
 .menu-icon {
   flex: none;
   width: 16px;

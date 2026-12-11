@@ -442,8 +442,9 @@ function closeMenu() {
 
 /** Open a menu. Of its entries, a string is a group's label, null is a dividing line, and
     the rest are things to choose: { name, run } with, if wanted, an icon, a collection's
-    colour (hue; null for none), a lead (a number before the name), on (it is the current
-    choice), tick, danger, or indent (how deep it is nested). `at` is a button to hang the
+    colour (hue; null for none), a lead (a number before the name), a page (a number after
+    it, at the row's end), on (it is the current choice), tick, danger, or indent (how deep
+    it is nested). `at` is a button to hang the
     menu from, or the point { x, y }
     to open it at. A long menu is only so tall, and scrolls, opening at the current choice.
     Hung from a button it has its right edge on the button's; or, if the button is part of a
@@ -480,6 +481,7 @@ function openMenu(entries, at, long, frame) {
       if (entry.indent) item.style.paddingLeft = 7 + 14 * entry.indent + 'px'; // one nested under another
       if (entry.lead) item.append(el('span', 'menu-lead', entry.lead));
       item.append(el('span', 'menu-name', entry.name));
+      if (entry.page !== undefined) item.append(el('span', 'menu-page', entry.page));
       if (entry.tick) item.append(icon('tick', 'menu-icon'));
       item.addEventListener('click', () => {
         closeMenu();
@@ -3371,7 +3373,7 @@ async function bind(item) {
   // How much of the book lies before each section, by size.
   const before = [0];
   for (const section of shape.sections) before.push(before.at(-1) + section.size);
-  const mine = (book = { item, ...shape, parts, before, fetched: new Map(), dressed: new Set(), sheet: new CSSStyleSheet(), lights: [], ready: false });
+  const mine = (book = { item, ...shape, parts, before, fetched: new Map(), spare: new Set(), dressed: new Set(), sheet: new CSSStyleSheet(), lights: [], ready: false });
   readLights(mine);
   pace(); // read by scrolling, or in pages
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, mine.sheet]; // the book's own styling, such of it as is kept
@@ -3487,11 +3489,15 @@ window.addEventListener('resize', () => {
   widening = setTimeout(redraw, 250);
 });
 
-/** Fetches a section's words into its part, once. (For a PDF: draws the page.) */
-function fill(index) {
+/** Fetches a section's words into its part, once. (For a PDF: draws the page.) A section
+    fetched only to have its pages counted (`counted`) is spare, and is taken off the page
+    again once it has been; unless, meanwhile, it is fetched to be read. */
+function fill(index, counted = false) {
   const mine = book;
   if (!mine) return Promise.resolve();
   if (mine.pdf) return drawSheet(mine, index);
+  if (!counted) mine.spare.delete(index);
+  else if (!mine.fetched.has(index)) mine.spare.add(index);
   if (!mine.fetched.has(index)) {
     const part = mine.parts[index];
     // A part has its true height only once its pictures have come (or failed to): it is
@@ -3512,6 +3518,21 @@ function fill(index) {
     mine.fetched.set(index, fetch().then(done, () => done()));
   }
   return mine.fetched.get(index);
+}
+
+/** Takes a section's words off the page again, leaving its part as it was before they were
+    fetched. (A book whose pages have been counted has had every section on the page. Left
+    there, all of them would be laid out together when the book is next read by scrolling:
+    tens of thousands of things, in a long book.) */
+function putAway(mine, index) {
+  const part = mine.parts[index];
+  mine.fetched.delete(index);
+  part.replaceChildren();
+  part.style.minHeight = Math.max(200, Math.round(mine.sections[index].size * 0.4)) + 'px';
+  lines.delete(part);
+  marks.delete(index);
+  lightPart(index);
+  mine.watch?.observe(part);
 }
 
 /** Lets in a section's styling: the stylesheets it asks for and what is written in its head,
@@ -3535,7 +3556,7 @@ async function dress(mine, sheets, written) {
 /** Fetches a section and the one on either side of it. A place is only found truly once
     what is in sight around it has its real height; a part still empty there would grow
     afterwards and push the place away. */
-const around = (index) => Promise.all([index - 1, index, index + 1].filter((i) => i >= 0 && i < book.parts.length).map(fill));
+const around = (index) => Promise.all([index - 1, index, index + 1].filter((i) => i >= 0 && i < book.parts.length).map((i) => fill(i)));
 
 /** How far down the page a thing is, from the top of all there is to scroll. */
 const depthOf = (node) => node.getBoundingClientRect().top - $('reading').getBoundingClientRect().top + $('reading').scrollTop;
@@ -3654,7 +3675,7 @@ async function noteOf(link, section) {
   // What the note is in is read from the page if it is there, and apart from it if not (as
   // it must be for what the book keeps out of its reading order, which is never on the page).
   let root = mine.parts[section];
-  if (mine.fetched.has(section)) await mine.fetched.get(section);
+  if (mine.fetched.has(section)) await fill(section);
   else root = (await Book.piece(mine.item, link.dataset.to)).content;
   if (book !== mine || !link.isConnected) return null;
   let note = root.querySelector('#' + CSS.escape('b-' + link.dataset.place));
@@ -3803,7 +3824,10 @@ contentsTool.addEventListener('click', () => {
   // this one at or above the reading line (or, read in pages, on this page or one before).
   const at = book?.ready ? placeNow().section : -1;
   const here = book?.ready ? book.toc.findLast((entry) => entry.section < at || (entry.section === at && !(named(at, entry.place) && beyond(named(at, entry.place))))) : null;
-  const chapters = book ? book.toc.map((entry) => ({ name: entry.title, indent: entry.depth, on: entry === here, run: () => go(entry.section, entry.place) })) : open.chapters.map((name, i) => ({
+  // Each has the page it begins on at its end, where there are pages: in a PDF, and in a
+  // book read in pages (as far as they have been counted: the rest come as they are).
+  const paged = Boolean(book && (book.pdf || book.leaf));
+  const chapters = book ? book.toc.map((entry) => ({ name: entry.title, indent: entry.depth, on: entry === here, ...(paged ? { page: folioOf(entry) } : {}), run: () => go(entry.section, entry.place) })) : open.chapters.map((name, i) => ({
     lead: String(i + 1),
     name,
     on: i + 1 === open.chapter,
@@ -3816,6 +3840,10 @@ contentsTool.addEventListener('click', () => {
   delete contentsTool.dataset.tip; // open, the menu says what the button is for
   hideTip();
   openMenu(chapters, contentsTool, true);
+  if (!paged || book.pdf) return;
+  const mine = book;
+  const pages = [...menu.node.querySelectorAll('.menu-page')];
+  menu.renumber = () => book === mine && pages.forEach((page, i) => (page.textContent = folioOf(mine.toc[i])));
 });
 
 // ---------- pages ----------
@@ -3893,7 +3921,11 @@ function setLeaf(section, page) {
 // only known by setting each out. That is done behind the page, a section at a time while
 // nothing else is happening, once the book is open and again whenever the pages change
 // (the text is set anew, or the window changes size). Until it has got as far as the page
-// in sight, there is no number to show.
+// in sight, there is no number to show. A section fetched only to be counted is taken off
+// the page again once it has been.
+//
+// The contents show the page each chapter begins on, from the same count: as each section
+// is set out, the page of it that each of the contents' entries in it begins on is noted.
 
 /** Counts the book's pages afresh, if they are not as they were when last counted. */
 function recount() {
@@ -3902,10 +3934,40 @@ function recount() {
   const part = mine.parts[leaf.section];
   const key = [part.clientWidth, part.clientHeight, setting.face, setting.size, setting.spacing].join(' ');
   if (leaf.count?.key !== key) {
-    leaf.count = { key, pages: [] }; // how many pages each section makes, as far as is known
+    leaf.count = { key, pages: [], starts: new Map(), told: new Set() }; // how many pages each section makes, as far as is known; and where in them the contents' entries begin
     counting(mine, leaf.count);
   }
   leaf.count.pages[leaf.section] = leaf.of; // (the one in sight is known already)
+  chapterPages(leaf.count, leaf.section);
+}
+
+/** Notes which of a section's pages each of the contents' entries in it begins on, once.
+    (The section must be set out.) */
+function chapterPages(count, index) {
+  if (count.told.has(index)) return;
+  count.told.add(index);
+  const part = book.parts[index];
+  for (const entry of book.toc) {
+    if (entry.section !== index || !entry.place) continue;
+    const mark = named(index, entry.place);
+    count.starts.set(entry, mark ? pageHolding(mark, part) : 0);
+  }
+}
+
+/** The number of the page one of the contents' entries begins on. A PDF's is its own. A
+    book's, read in pages, is as the pages are counted, and is not known until the count has
+    come as far as its section; read by scrolling, it has none. */
+function folioOf(entry) {
+  if (book.pdf) return String(entry.section + 1);
+  const count = book.leaf?.count;
+  const within = entry.place ? count?.starts.get(entry) : 0;
+  if (!count || within === undefined) return '';
+  let before = 0;
+  for (let index = 0; index < entry.section; index++) {
+    if (count.pages[index] === undefined) return '';
+    before += count.pages[index];
+  }
+  return String(before + within + 1);
 }
 
 async function counting(mine, count) {
@@ -3913,21 +3975,25 @@ async function counting(mine, count) {
   for (let index = 0; index < mine.parts.length; index++) {
     if (count.pages[index] !== undefined) continue;
     await idle();
-    await fill(index);
+    await fill(index, true);
     while (leafing) await leafing.finished.catch(() => {}); // (not in the middle of a turn)
-    if (book !== mine || mine.leaf?.count !== count) return; // shut, or the pages have changed again
-    if (count.pages[index] !== undefined) continue;
-    // Set out as a page is, but unseen, for as long as it takes to count its pages.
-    const part = mine.parts[index];
-    part.classList.add('sizing');
-    count.pages[index] = bare(part) ? 0 : pagesOf(part);
-    part.classList.remove('sizing');
+    if (book !== mine || mine.leaf?.count !== count) return void mine.spare.delete(index); // shut, or the pages have changed again
+    if (count.pages[index] === undefined) {
+      // Set out as a page is, but unseen, for as long as it takes to count its pages.
+      const part = mine.parts[index];
+      part.classList.add('sizing');
+      count.pages[index] = bare(part) ? 0 : pagesOf(part);
+      chapterPages(count, index);
+      part.classList.remove('sizing');
+    }
+    if (mine.spare.delete(index)) putAway(mine, index);
     furnish();
   }
 }
 
 /** Writes what goes around the page. */
 function furnish() {
+  menu?.renumber?.(); // (the contents, if they are open, show the pages as they are counted)
   const leaf = book?.leaf;
   if (!leaf) return void ($('running').textContent = $('folio').textContent = '');
   const pages = leaf.count?.pages ?? [];
