@@ -31,6 +31,7 @@ const CHANGEABLE = /as it came|while looking|steps seen|^1 slide$/;
 
 // Each run: what it is called, the test, and what it is run with (which model answers).
 const RUNS = [
+  ['bookshelf', 'bookshelf.mjs', {}],
   ['assistant: signing in with ChatGPT, and asking', 'assistant.mjs', {}],
   ['chats: the chat store', 'chats.mjs', {}],
   ['panel: the chat beside the page', 'panel.mjs', {}],

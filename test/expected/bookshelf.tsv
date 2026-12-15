@@ -1,0 +1,10 @@
+library inert	true
+arrow keys	true
+spine selection	true
+drag keeps book on shelf	true
+buttons	true
+wrap	true
+order changes, selection stays	true
+back to library	true
+opens selected book	true
+logs	"[]"

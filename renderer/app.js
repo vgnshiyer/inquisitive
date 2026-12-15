@@ -325,6 +325,7 @@ const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: '
 // How those two pages lay their items out: as a list, or as a grid of cards. (Kept.)
 const LAYS = [['list', 'List'], ['grid', 'Grid']];
 let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
+let wall = null; // The full-window bookshelf, while open.
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
 let palette = null; // the collection whose colours are laid out to choose from, if any
@@ -1065,6 +1066,146 @@ function grid(list, dated, deck) {
   return made;
 }
 
+// ---------- the bookshelf ----------
+
+let wallBy = localStorage.getItem('wall') === 'author' ? 'author' : 'collection';
+
+function wallBooks() {
+  const order = new Map(collections.map(({ id }, index) => [id, index]));
+  const place = (item) => wallBy === 'author' ? 0 : order.get(item.collection) ?? collections.length;
+  const compare = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+  return items.filter((item) => item.kind === 'book').sort((a, b) =>
+    place(a) - place(b) || !a.author - !b.author || compare.compare(a.author ?? '', b.author ?? '') || compare.compare(a.title, b.title));
+}
+
+// Load Three only when the shelf is requested. The native dialog keeps keyboard focus
+// and clicks inside it, including while the books are still being built.
+async function openWall(event) {
+  const from = event.currentTarget;
+  if (wall || from.disabled) return;
+  closeMenu();
+  hideTip();
+  from.disabled = true;
+  try {
+    const { shelf3d } = await import('./shelf3d.js');
+    if (wall || !from.isConnected || open || dialog || !items.some((item) => item.kind === 'book')) return;
+    const made = el('dialog');
+    made.id = 'wall';
+    made.setAttribute('aria-label', 'Bookshelf');
+    const stand = el('div', 'wall-stand');
+    const button = (name, label, run) => {
+      const key = el('button', 'wall-' + name, label);
+      key.type = 'button';
+      key.addEventListener('click', run);
+      return key;
+    };
+    const head = el('header', 'wall-head');
+    const back = button('back', tab.name, closeWall);
+    const order = button('order', '', () => {
+      wallBy = wallBy === 'collection' ? 'author' : 'collection';
+      localStorage.setItem('wall', wallBy);
+      drawWall();
+    });
+    const keep = button('keep', 'Save picture', () => wall.scene.save());
+    keep.disabled = true;
+    head.append(back, el('span', 'wall-slash', '/'), el('span', 'wall-heading', 'Bookshelf'), order, keep);
+
+    const number = el('span', 'wall-number');
+    const titles = el('div', 'wall-titles');
+    const title = el('h1', 'wall-title');
+    title.setAttribute('aria-live', 'polite');
+    const before = button('before', '', () => step(-1));
+    const after = button('after', '', () => step(1));
+    titles.append(before, title, after);
+
+    const foot = el('footer', 'wall-foot');
+    const author = el('span', 'wall-author');
+    const progress = el('span', 'wall-progress');
+    const prev = button('prev', '', () => step(-1));
+    const next = button('next', '', () => step(1));
+    prev.setAttribute('aria-label', 'Previous book');
+    next.setAttribute('aria-label', 'Next book');
+    const take = () => {
+      const item = wall.selected;
+      closeWall();
+      read(item);
+    };
+    const readButton = button('open-book', 'Open book', take);
+    foot.append(author, progress, prev, next, readButton);
+    made.append(stand, head, number, titles, foot);
+    const step = (by) => select(wall.books[(wall.books.indexOf(wall.selected) + by + wall.books.length) % wall.books.length]);
+    const select = (item) => {
+      const { books } = wall;
+      const at = books.indexOf(item);
+      const was = books.indexOf(wall.selected);
+      if (was >= 0 && was !== at && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const delta = at - was;
+        const direction = Math.sign(delta) * (Math.abs(delta) > books.length / 2 ? -1 : 1);
+        titles.animate([{ translate: (direction * 8) + 'vw 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 500, easing: SOFT });
+      }
+      wall.selected = item;
+      const digits = (n) => String(n).padStart(2, '0');
+      number.textContent = '[ ' + digits(at + 1) + ' / ' + digits(books.length) + ' ]';
+      title.textContent = item.title;
+      title.style.setProperty('--letters', Math.max(1, item.title.length));
+      before.textContent = books[(at + books.length - 1) % books.length].title;
+      after.textContent = books[(at + 1) % books.length].title;
+      before.hidden = after.hidden = prev.hidden = next.hidden = books.length === 1;
+      author.textContent = item.author || '';
+      progress.textContent = placeOf(item);
+      order.textContent = wallBy === 'collection' ? 'By collection' : 'By author';
+      order.title = wallBy === 'collection' ? 'Arrange by author' : 'Arrange by collection';
+      wall.scene.show(books, at);
+    };
+    made.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const { books } = wall;
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'Home') select(books[0]);
+      else if (e.key === 'End') select(books.at(-1));
+      else if (e.key === 'Enter' && !e.target.closest('button')) take();
+      else return;
+      e.preventDefault();
+    });
+    made.addEventListener('cancel', closeWall);
+    stand.tabIndex = 0;
+    stand.setAttribute('aria-label', 'Use left and right arrows to browse, Enter to open a book');
+    document.body.append(made);
+    wall = { made, from, select };
+    made.showModal();
+    reveal(false, false);
+    stand.focus({ preventScroll: true });
+    wall.scene = shelf3d(stand, { select, step, take, wantCover, onReady: () => (keep.disabled = false) });
+    drawWall();
+  } catch (error) {
+    closeWall();
+    console.error('Bookshelf unavailable', error);
+    window.api.library.notify('The bookshelf could not start. Check that 3D graphics are available.');
+  } finally {
+    from.disabled = false;
+  }
+}
+
+function drawWall() {
+  const books = wallBooks();
+  if (!books.length) return closeWall();
+  wall.books = books;
+  const last = books.reduce((a, b) => when(a.opened) >= when(b.opened) ? a : b);
+  wall.select(books.includes(wall.selected) ? wall.selected : last);
+}
+
+function closeWall() {
+  if (!wall) return;
+  const { made, scene, from } = wall;
+  wall = null;
+  scene?.dispose();
+  made.close();
+  made.remove();
+  reveal(true, false);
+  from.focus({ preventScroll: true });
+}
+
 /** Over the Library's list: what each part of a line is. (Its parts are named as a card's
     are, so that each drops away with the part it stands over.) */
 function listHead() {
@@ -1418,6 +1559,7 @@ async function makeCovers() {
     save();
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
     for (const shown of document.querySelectorAll('.also-card')) if (shown.item === item) alsoCovered(shown, item);
+    wall?.scene?.covered(item);
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
   }
   coverBusy = false;
@@ -1938,11 +2080,21 @@ function shelfTools(look) {
     lays.append(pill);
   }
   made.append(lays);
+  // The bookshelf opens over either view.
+  const shelf = el('button', 'wall-open');
+  shelf.type = 'button';
+  shelf.dataset.tip = 'Bookshelf';
+  shelf.setAttribute('aria-label', 'Bookshelf');
+  shelf.append(el('span', 'icon'));
+  shelf.addEventListener('click', openWall);
+  shelf.hidden = !items.some((item) => item.kind === 'book');
+  made.append(shelf);
   // The page is drawn again at each choice, but these stay where they are and are only
   // brought into line with it: so the strip's dark piece slides to the kind chosen, as
   // Settings' do.
   made.look = look;
   made.sync = () => {
+    shelf.hidden = !items.some((item) => item.kind === 'book');
     [...lays.children].forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.lay === lay)));
     [...kinds.children].forEach((pill, i) => pill.setAttribute('aria-pressed', String(FILTERS[i][0] === look.kind)));
     button.setAttribute('aria-label', 'Sort: ' + sortOf(look.sort)[1]);
@@ -3197,6 +3349,7 @@ async function addArticle(address) {
 function drawShelf() {
   save();
   drawRail(); // (the collections may have changed: the rail lists them, and marks the one shown by itself)
+  if (wall) drawWall();
   // Home greets you in place of its name, with the day beside the greeting. Beside
   // Library's and Collections' names are the kinds to show and the order to put them in
   // (with nothing in the library there is nothing to filter or sort).
@@ -7279,7 +7432,10 @@ window.addEventListener('keydown', (e) => {
   else if (finder || find) endFind(); // or find: its panel, and what it marked on the page,
   else if (lister) closeLights(); // or the list of highlights,
   else if (talk) closeChat(); // or the chat,
-  else if (open) showLibrary(); // or what is being read,
+  else if (wall) {
+    e.preventDefault();
+    closeWall();
+  } else if (open) showLibrary(); // or what is being read,
   else if (tab.lights && seaFind?.on()) seaFind.close(); // or the sheet's find,
   else if (tab.lights) leaveLights(); // or the sheet of highlights,
   else if (palette) (palette = null), gliding(drawShelf); // or puts the colours away
