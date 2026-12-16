@@ -1,4 +1,4 @@
-// Inspecting a book should never start a reading session.
+// Inspecting a book leaves reading history alone until its cover is activated again.
 import { png, start } from './helpers/base.mjs';
 
 const { run, send, on, wait, tab, stop, logs } = await start(import.meta.dirname + '/..', import.meta.dirname + '/out/bookshelf');
@@ -145,7 +145,35 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx + 55, y: cy + 14, button: 'left', clickCount: 1 });
   show('featured book cursor on hover and drag', [over, held]);
   show('dragging turns the featured book without leaving Home', front !== turned && await stillOnHome());
+  // Read the centre pixel on the same frame as each actual canvas resize.
+  // Once the next frame is painted a temporary blank book is undetectable.
+  show('book stays visible as the sidebar opens and closes', await run(`(async () => {
+    const canvas = document.querySelector('.feature-stand canvas');
+    const gl = canvas.getContext('webgl2');
+    const pixel = new Uint8Array(4);
+    const initial = canvas.width;
+    let width = initial, changes = 0, visible = true;
+    const observer = new ResizeObserver(() => {
+      if (canvas.width === width) return;
+      width = canvas.width;
+      changes++;
+      gl.readPixels(width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      if (!pixel[3]) visible = false;
+    });
+    observer.observe(canvas);
+    for (let i = 0; i < 2; i++) {
+      document.querySelector('#rail-toggle').click();
+      await Promise.all(document.body.getAnimations().map(a => a.finished));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+    observer.disconnect();
+    return canvas.isConnected && canvas.width === initial && changes >= 2 && visible;
+  })()`));
   await scheme('light');
+  show('Home bookshelf tooltip and accessible label', await run(`(() => {
+    const icon = document.querySelector('.feature .wall-open');
+    return [icon.dataset.tip, icon.getAttribute('aria-label')];
+  })()`));
   await openShelf('.feature .wall-open .icon');
   show('expand icon opens the bookshelf without reading', await run('!open') && await readingHistory() === before);
   show('Home inert', await run(`document.querySelector('.wall-open').focus(); !!document.activeElement.closest('#wall')`));
@@ -159,6 +187,19 @@ try {
     return cursor();
   };
   const cursors = [await hover(...spines[0])];
+  // A depth change along the viewing ray alone only enlarges the spine.
+  // Pulling a book along its own binding also exposes more of its jacket.
+  const leftEdge = async () => (await rows())[0][0];
+  await wait(350);
+  const still = await leftEdge();
+  await scheme('light', 'no-preference');
+  await hover(spines[0][0] + 12, spines[0][1]);
+  await wait(450);
+  const out = await leftEdge();
+  await hover(32, 256);
+  await wait(450);
+  show('spine moves out along its binding and settles back', still === spines[0][0] && out < still - 6 && await leftEdge() === still);
+  await scheme('light');
   await press(...spines[0]);
   show('spine selection', await title() === 'Gödel, Escher, Bach');
   await redraw();
@@ -201,19 +242,14 @@ try {
   await key('Escape');
   show('back to Home', await run(`!document.querySelector('#wall') && !document.querySelector('#library').inert && document.activeElement.matches('.feature .wall-open')`));
   await openShelf();
-  await key('Enter');
-  show('enter selects first book', await title() === first);
-  await key('Enter');
-  show('enter puts book back', await allSpines());
 
   // Inspecting a book and its caption leaves both the reader and reading history alone.
   await key('End');
   await redraw();
   await click('#wall .wall-title');
   show('caption is display only', await title() === last && await run(`!document.querySelector('#wall .wall-open-book, #wall .wall-caption:is(button, a), #wall .wall-caption :is(button, a)')`));
-  await press(await coverX(), 256);
+  await key('Escape');
   await redraw();
-  show('cover puts book back', await allSpines() && await run(`!open && document.body.dataset.screen === 'library'`));
 
   // Sample the shadow just below the books. Stay over empty space so
   // a spine's hover animation can't account for the shift.
@@ -247,15 +283,34 @@ try {
   await press(470, 256);
   show('reversing a sort restores the second spine', await title() === second);
   await scheme('light');
-  await key('Escape');
+  await redraw();
   show('reading history unchanged', await readingHistory() === before);
+
+  // Click the selected cover after its turn. The reader should resume the
+  // same chapter, then Home should feature that book at its saved progress.
+  await press(await coverX(), 256);
+  show('second click resumes the selected book', await run(`!wall && !document.querySelector('#wall') && open?.id === 'gene' &&
+    document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .step').textContent === 'Home' &&
+    document.querySelector('#page h2').textContent === CHAPTERS.gene[7]`));
   await key('Escape');
+  await redraw();
+  show('Home updates Continue reading without changing progress', await run(`tab.home && !open &&
+    document.querySelector('.feature-read').item.id === 'gene' && document.querySelector('.feature-read .card-pct').textContent === '61%' &&
+    items.find(item => item.id === 'geb').progress === .34`));
 
   await click('.feature-read');
-  show('Continue reading opens the original book', await run(`open?.id === 'geb' && document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .step').textContent === 'Home'`));
+  show('Continue reading opens the newly featured book', await run(`open?.id === 'gene' && document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .step').textContent === 'Home'`));
   await key('Escape');
   await redraw();
   show('reader returns to Home', await run(`document.body.dataset.screen === 'library' && !!document.querySelector('.feature .wall-open')`));
+
+  await openShelf();
+  await key('Enter');
+  show('enter selects first book', await title() === first && await run('!open'));
+  await key('Enter');
+  show('second enter opens the selected book', await run(`!wall && open?.id === 'geb' && document.body.dataset.screen === 'reading'`));
+  await key('Escape');
+  await redraw();
 
   await run(`choose('collections', 'math')`);
   await openShelf();

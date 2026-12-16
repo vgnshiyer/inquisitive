@@ -6,10 +6,13 @@ book focus ring is reserved for keyboard input	true
 arrow rotates the featured book and Escape resets it	true
 featured book cursor on hover and drag	["grab","grabbing"]
 dragging turns the featured book without leaving Home	true
+book stays visible as the sidebar opens and closes	true
+Home bookshelf tooltip and accessible label	["View bookshelf","View bookshelf"]
 expand icon opens the bookshelf without reading	true
 Home inert	true
 bookshelf controls	["Home","Bookshelf","Collection","Author","Save picture"]
 opens spine out	true
+spine moves out along its binding and settles back	true
 spine selection	true
 drag keeps book on shelf	true
 cursor over spine, cover, drag, release and empty space	["grab","grab","grabbing","grab","default"]
@@ -21,15 +24,16 @@ wrap	true
 order changes, selection stays	true
 escape puts book back	true
 back to Home	true
-enter selects first book	true
-enter puts book back	true
 caption is display only	true
-cover puts book back	true
 shadow falls away from pointer	true
 reversing a sort restores the second spine	true
 reading history unchanged	true
-Continue reading opens the original book	true
+second click resumes the selected book	true
+Home updates Continue reading without changing progress	true
+Continue reading opens the newly featured book	true
 reader returns to Home	true
+enter selects first book	true
+second enter opens the selected book	true
 one book in collection	true
 no books in collection	true
 no bookshelf on Library	true

@@ -1117,7 +1117,7 @@ async function openWall(event) {
       select(books[(start + by + books.length) % books.length]);
     };
 
-    // Books here are for inspection only. The title and progress are a caption.
+    // The caption is informational. Activate the book itself again to read it.
     const caption = el('div', 'wall-caption');
     caption.setAttribute('aria-live', 'polite');
     caption.setAttribute('aria-atomic', 'true');
@@ -1162,6 +1162,11 @@ async function openWall(event) {
         caption.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 240, duration: 200, fill: 'backwards' });
       }
     };
+    const openSelected = () => {
+      const { selected } = wall;
+      closeWall();
+      read(selected);
+    };
     made.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const { books } = wall;
@@ -1169,15 +1174,18 @@ async function openWall(event) {
       else if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'Home') select(books[0]);
       else if (e.key === 'End') select(books.at(-1));
-      else if (e.key === 'Enter' && e.target === stand) select(wall.selected ? null : books[0]);
-      else return;
+      else if (e.key === 'Enter' && e.target === stand) {
+        e.preventDefault();
+        if (!e.repeat) wall.selected ? openSelected() : select(books[0]);
+        return;
+      } else return;
       e.preventDefault();
       stand.focus({ preventScroll: true });
     });
     made.addEventListener('cancel', closeWall);
     stand.tabIndex = 0;
     stand.setAttribute('role', 'group');
-    stand.setAttribute('aria-label', 'Use left and right arrows to browse, Enter to inspect or put a book back');
+    stand.setAttribute('aria-label', 'Use left and right arrows to browse. Press Enter to inspect a book and again to read it. Escape puts it back.');
     // Bring the app's own top bar into the modal so the path stays keyboard accessible.
     stand.autofocus = true;
     made.append($('top'), stand, bar);
@@ -1186,7 +1194,7 @@ async function openWall(event) {
     drawCrumbs();
     shy(true);
     made.showModal();
-    wall.scene = shelf3d(stand, { select, wantCover, onReady: () => (keep.disabled = false) });
+    wall.scene = shelf3d(stand, { select, openSelected, wantCover, onReady: () => (keep.disabled = false) });
     drawWall();
   } catch (error) {
     closeWall();
@@ -1275,7 +1283,7 @@ function featureTile(item) {
   stand.setAttribute('role', 'group');
   stand.setAttribute('aria-label', 'Inspect ' + item.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
   stand.setAttribute('aria-busy', 'true');
-  made.append(leadTile(item, true), stand, wallButton('Expand bookshelf'));
+  made.append(leadTile(item, true), stand, wallButton('View bookshelf'));
   showFeature(stand, item);
   return made;
 }

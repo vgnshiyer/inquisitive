@@ -254,7 +254,7 @@ const vertexShader = `
 const fragmentShader = `
   uniform sampler2D jacket;
   uniform vec2 shadowSlope;
-  uniform float width, exposure, foil;
+  uniform float width, exposure, reveal, foil;
   varying vec3 N, eye, local;
   varying vec2 st;
   float grain(vec2 p) {
@@ -282,6 +282,8 @@ const fragmentShader = `
     float joint = abs(local.z - ${DEEP / 2 - JOINT}.);
     diff -= .13 * exp(-joint * joint * .05);
     diff *= .82 + .18 * exposure;
+    // The part of the jacket still between books receives less light.
+    diff *= 1. - .30 * smoothstep(reveal, reveal + 140., ${DEEP / 2}. - local.z);
     c = c * diff + .05 * spec + .032 * gleam;
     c += vec3(1., .9, .68) * gold * (.117 * gleam + .043 * sin(mm.y * .046 + V.x * 7.));
     c += (.036 * twill + .051 * noise) * textureAmount * (.45 + .55 * diff);
@@ -329,6 +331,7 @@ export function bind(item, renderer, changed, scale, light) {
     shadowSlope: { value: light },
     width: { value: DEEP * 2 + thick },
     exposure: { value: 1 },
+    reveal: { value: DEEP },
     foil: { value: Number(style.ink.startsWith('#f')) },
   };
   const cover = new THREE.Mesh(binding(thick), new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader }));
@@ -380,7 +383,7 @@ export function bind(item, renderer, changed, scale, light) {
   }
   if (item.cover && item.cover !== 'none') loadCover(paint, false);
   return {
-    group, thick, exposure: uniforms.exposure,
+    group, thick, exposure: uniforms.exposure, reveal: uniforms.reveal,
     upgrade() {
       if (!upgraded) loadCover(paint, true);
       upgraded = true;

@@ -142,7 +142,7 @@ function shadow(plane, panel, featured) {
   };
 }
 
-export function shelf3d(stand, { select, wantCover, onReady, featured = null }) {
+export function shelf3d(stand, { select, openSelected, wantCover, onReady, featured = null }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!featured });
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
@@ -181,12 +181,23 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
     paper();
   }
 
+  const featureScale = () => Math.min(height / 810, width / 580);
   function size() {
-    width = stand.clientWidth;
-    height = stand.clientHeight;
+    const w = stand.clientWidth, h = stand.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (!w || !h || (w === width && h === height && ratio === renderer.getPixelRatio())) return;
+    width = w;
+    height = h;
+    renderer.setDrawingBufferSize(width, height, ratio);
+    // Resizing a WebGL canvas clears it. While the sidebar slides, keep the
+    // same book and paint the new camera view before the browser composites.
+    if (featured && painted) {
+      unit = featureScale();
+      view(unit);
+      renderer.render(scene, camera);
+      return;
+    }
     layout = sort = null;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(width, height, false);
     if (ready) arrange(true);
   }
   const observer = new ResizeObserver(size);
@@ -225,7 +236,7 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
     // Home has one permanently selected book. Leave room for the corners
     // to turn and the shadow to fall below it, even in a short window.
     layout ??= featured
-      ? { rows: [books], unit: Math.min(height / 810, width / 580) }
+      ? { rows: [books], unit: featureScale() }
       : shelves(books, width, height);
     const { rows, high } = layout;
     const oldUnit = unit;
@@ -239,14 +250,15 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
     const since = performance.now();
     const selected = books[index];
     focus = null;
-    // The cover showing beside each spine takes the gap on its right.
-    // A face-out book has half of that space on either side instead.
+    // Reserve the gap on the side of the spine where the jacket shows.
     const space = (item) => item === selected ? FACE : thickness(item);
     for (const [r, row] of rows.entries()) {
       const y = featured ? -9 : ((rows.length - 1) / 2 - r) * (TALL + APART);
       const extent = row.reduce((sum, item) => sum + space(item) + GAP, 0);
       let left = -extent / 2;
-      for (const item of row) {
+      const picked = row.indexOf(selected);
+      const middle = picked < 0 ? row.length / 2 : picked;
+      for (const [i, item] of row.entries()) {
         let book = volumes.get(item);
         if (!book) {
           book = { item, shadow: shadow(plane, panel, !!featured), hover: 0 };
@@ -256,8 +268,9 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
         }
         if (book.scale !== scale) dress(book, scale);
         const span = space(item) + GAP;
-        const x = left + (item === selected ? span : span - GAP) / 2;
-        const target = { x, y, turn: item === selected ? 1 : 0, left, right: left + span };
+        const side = item === selected ? 0 : i < middle ? -1 : 1;
+        const x = left + (span + side * GAP) / 2;
+        const target = { x, y, side, turn: item === selected ? 1 : 0, left, right: left + span };
         if (!book.at || snap || reduced.matches) book.at = { ...target };
         book.from = { ...book.at };
         book.start = previous ? book.to : book.from;
@@ -294,7 +307,7 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
     light.y = damp(light.y, -.225 - .066 * pointer.y, 96);
     // Pull out, slide only once clear, then reseat. Extend the lens for
     // complicated permutations so even the front layer fits in the frame.
-    let slide, raised = 0, slant = .09;
+    let slide, raised = 0, slant = .08;
     if (sort) {
       const elapsed = reduced.matches ? 1 : clamp((now - sort.since) / SORT_MS, 0, 1);
       const t = sort.forward ? elapsed : 1 - elapsed;
@@ -303,7 +316,8 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
       const travel = sort.depth * raised;
       const scale = lerp(sort.oldUnit, unit, slide);
       view(scale * (1 - .07 * raised), travel);
-      slant /= Math.max(1, travel / CLEARANCE);
+      // Keep even the front layer's sideways travel within a third of a gap.
+      if (travel) slant = Math.min(slant, GAP / (3 * travel));
       if (elapsed === 1) {
         // Start any selection made during the sort from the seated position.
         for (const book of volumes.values()) book.at = { ...(sort.forward ? book.to : book.start) };
@@ -335,26 +349,45 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
       const fraction = sort && t === 1 ? slide : ease;
       at.x = lerp(origin.x, target.x, fraction);
       at.y = lerp(origin.y, target.y, fraction);
+      at.side = lerp(origin.side, target.side, fraction);
       at.turn = lerp(origin.turn, target.turn, fraction);
-      if (t < 1 && (start.x !== to.x || start.y !== to.y || start.turn !== to.turn)) moving = true;
-      book.hover = damp(book.hover, !sort && near === book && focus !== book && !reduced.matches ? 1 : 0, 95);
-      const { x, y, turn } = at;
-      // Give every spine a sliver of its own front cover. Anchor the spine
-      // to its slot, including when it is well off the camera's axis.
+      if (t < 1 && (start.x !== to.x || start.y !== to.y || start.turn !== to.turn || start.side !== to.side)) moving = true;
+      const { x, y, side, turn } = at;
+      // Start the turn at the actual hover depth, without first sliding back in.
+      if (focus !== book) {
+        const hovering = !sort && near === book && !reduced.matches;
+        book.hover = damp(book.hover, hovering ? 1 : 0, hovering ? 112 : 85);
+      } else if (turn === 1) book.hover = 0;
+      // Both sides recede towards the middle of the shelf. Each book slides
+      // along its binding, so its spine and fore-edge travel at different speeds.
       const carry = sort ? raised * book.depth : 0;
       const rise = sort ? carry / Math.max(sort.depth, 1) : 0;
-      const lean = -Math.atan2(x, lens) - slant;
-      const angle = lerp(lean, -Math.PI / 2, turn) + (focus === book ? yaw : 0);
-      const lift = OUT * turn + 125 * Math.sin(turn * Math.PI) + 123 * book.hover;
-      const z = lift - lerp(DEEP / 2 * Math.cos(lean), thick / 2, turn);
-      // Withdraw each spine along its lean so it clears its neighbours.
+      const slot = x - side * GAP / 2 * raised;
+      const offset = slant * side;
+      const lean = -Math.atan2(x, lens) + offset;
+      const lift = OUT * turn + 125 * Math.sin(turn * Math.PI);
       const shrink = 1 - (lift + carry) / lens;
-      group.position.set(x * shrink - slant * carry - Math.sin(lean) * DEEP / 2 * (1 - turn),
-                         y * shrink + 42 * rise, z + carry);
+      // Pivot about the middle of the part still between the neighbouring
+      // books. As the spine comes free it can turn a little and tip forward.
+      const h = smoothstep(book.hover, 0, 1) * (1 - turn) * (1 - raised);
+      const pull = 146 * h;
+      const tilt = (y > 0 ? -.023 : .023) * h;
+      const swivel = lean + side * .066 * h * h;
+      const pivot = (pull - DEEP * (1 - turn)) / 2;
+      // Give the neighbouring spines time to clear the turning board.
+      const angle = lerp(swivel, -Math.PI / 2, turn * turn);
+      const inspect = focus === book ? smoothstep(turn, .45, .95) : 0;
+      group.position.set(
+        slot * shrink + offset * carry + Math.sin(lean) * pivot + Math.sin(swivel) * pull / 2,
+        y * shrink + 42 * rise + 4 * h,
+        lift + carry + Math.cos(lean) * pivot + Math.cos(swivel) * pull / 2 - turn * thick / 2,
+      );
       group.scale.setScalar(1 - turn * carry / lens);
-      group.rotation.set(focus === book ? pitch : 0, angle, 0, 'XYZ');
-      exposure.value = .62 + .38 * Math.max(turn, book.hover, rise) - .25 * (raised - rise);
-      shadow.set(group, thick, lens, light, turn + .55 * book.hover + 2 * rise);
+      group.rotation.set(inspect * pitch, angle + inspect * yaw, 0, 'XYZ');
+      if (tilt) group.rotateX(tilt);
+      exposure.value = .62 + .38 * Math.max(turn + h, rise) - .25 * (raised - rise);
+      book.binding.reveal.value = pull + DEEP * (turn + rise);
+      shadow.set(group, thick, lens, light, turn + .55 * h + 2 * rise);
     }
     renderer.render(scene, camera);
     // A turn or sort can move a book under a stationary mouse.
@@ -422,7 +455,7 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
     });
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button || drag || !painted) return;
+    if (e.button || drag || sort || !painted) return;
     const book = under(e);
     if (featured && !book) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, book, moved: false, startYaw: yaw, startPitch: pitch };
@@ -461,11 +494,12 @@ export function shelf3d(stand, { select, wantCover, onReady, featured = null }) 
   });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return;
-    const { book, moved } = drag;
+    const { book, moved, x, y } = drag;
     drag = null;
     point(e, false);
-    if (moved || featured) return;
-    if (book || index !== -1) select(book && book.item !== books[index] ? book.item : null);
+    if (moved || featured || sort || Math.hypot(e.clientX - x, e.clientY - y) >= 5) return;
+    if (book && book === focus) return openSelected();
+    if (book || focus) select(book?.item ?? null);
   });
 
   typeReady.then(() => {
