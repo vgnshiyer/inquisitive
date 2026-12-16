@@ -8,7 +8,7 @@ const allSpines = () => run(`document.querySelector('#wall .wall-caption')?.getC
 const readingHistory = () => run('JSON.stringify(items.map(({ id, opened, progress }) => [id, opened, progress]))');
 const coverX = () => run(`(() => { const box = document.querySelector('.wall-caption').getBoundingClientRect(); return box.left + box.width / 2; })()`);
 const redraw = () => run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
-const scheme = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value }] });
+const scheme = (value, motion = 'reduce') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: motion }, { name: 'prefers-color-scheme', value }] });
 async function until(condition, what) {
   for (let i = 0; i < 100; i++) {
     if (await condition()) return;
@@ -136,6 +136,40 @@ try {
   await press(await coverX(), 256);
   await redraw();
   show('cover puts book back', await allSpines() && await run(`!open && document.body.dataset.screen === 'library'`));
+
+  // Sample the shadow just below the books. Stay over empty space so
+  // a spine's hover animation can't account for the shift.
+  await scheme('light', 'no-preference');
+  await run(`Promise.all(document.querySelector('#wall').getAnimations().map(a => a.finished)).then(() => true)`);
+  async function shadowCentre(x) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 256 });
+    await wait(450);
+    await redraw();
+    const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 455, width: 1000, height: 1, scale: 1 } });
+    const { at } = png(Buffer.from(data, 'base64'));
+    let sum = 0, weighted = 0;
+    const paper = at(0, 0)[1];
+    for (let i = 0; i < 1000; i++) {
+      const shade = paper - at(i, 0)[1];
+      sum += shade;
+      weighted += i * shade;
+    }
+    return weighted / sum;
+  }
+  show('shadow falls away from pointer', await shadowCentre(30) > await shadowCentre(970) + 10);
+
+  // Reverse the sort while the middle pair are swapping. Hit the second
+  // spine on the canvas to verify the actual landing position.
+  const sorting = () => run(`!!document.querySelector('.wall-stand.turning')`);
+  await click('.wall-bar .pill:last-child');
+  await until(sorting, 'sort to start');
+  await wait(300);
+  await click('.wall-bar .pill:first-child');
+  await until(async () => !(await sorting()), 'books to settle');
+  await press(470, 256);
+  show('reversing a sort restores the second spine', await title() === second);
+  await scheme('light');
+  await key('Escape');
   show('reading history unchanged', await readingHistory() === before);
   await key('Escape');
 

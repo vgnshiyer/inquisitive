@@ -15,6 +15,8 @@ enter selects first book	true
 enter puts book back	true
 caption is display only	true
 cover puts book back	true
+shadow falls away from pointer	true
+reversing a sort restores the second spine	true
 reading history unchanged	true
 one book in collection	true
 no books in collection	true

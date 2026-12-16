@@ -253,6 +253,7 @@ const vertexShader = `
 // glint on the stamping, and a fine warp and weft fixed to the cloth as it turns.
 const fragmentShader = `
   uniform sampler2D jacket;
+  uniform vec2 shadowSlope;
   uniform float width, exposure, foil;
   varying vec3 N, eye, local;
   varying vec2 st;
@@ -264,7 +265,7 @@ const fragmentShader = `
   void main() {
     vec3 n = normalize(N);
     vec3 V = normalize(eye);
-    vec3 light = normalize(vec3(-.38, .53, 1.));
+    vec3 light = normalize(vec3(-2.25 * shadowSlope, 1.));
     vec3 h = normalize(light + V);
     float lit = max(dot(n, light), 0.);
     float facing = max(0., dot(n, V));
@@ -277,7 +278,7 @@ const fragmentShader = `
     vec3 c = texture2D(jacket, st).rgb;
     float spine = step(${DEEP}., mm.x) * step(mm.x, width - ${DEEP}.);
     float gold = smoothstep(.47, .8, c.r) * spine * foil;
-    float gleam = pow(max(0., dot(n, normalize(V + vec3(-.28, .17, 1.)))), 34.);
+    float gleam = pow(max(0., dot(n, normalize(V + vec3(-shadowSlope * vec2(1.65, .74), 1.)))), 34.);
     float joint = abs(local.z - ${DEEP / 2 - JOINT}.);
     diff -= .13 * exp(-joint * joint * .05);
     diff *= .82 + .18 * exposure;
@@ -317,7 +318,7 @@ async function loadCover(paint, original) {
   }
 }
 
-export function bind(item, renderer, changed, scale) {
+export function bind(item, renderer, changed, scale, light) {
   const thick = thickness(item);
   const style = design(item);
   const group = new THREE.Group();
@@ -325,6 +326,7 @@ export function bind(item, renderer, changed, scale) {
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const uniforms = {
     jacket: { value: map },
+    shadowSlope: { value: light },
     width: { value: DEEP * 2 + thick },
     exposure: { value: 1 },
     foil: { value: Number(style.ink.startsWith('#f')) },
