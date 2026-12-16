@@ -1101,6 +1101,7 @@ function wallButton(label) {
 async function openWall(event) {
   const from = event.currentTarget;
   if (wall || from.disabled) return;
+  wallLeft?.(); // (one still fading away is gone at once)
   closeMenu();
   hideTip();
   from.disabled = true;
@@ -1164,7 +1165,7 @@ async function openWall(event) {
     };
     const openSelected = () => {
       const { selected } = wall;
-      closeWall();
+      closeWall(true);
       read(selected);
     };
     made.addEventListener('keydown', (e) => {
@@ -1197,7 +1198,7 @@ async function openWall(event) {
     wall.scene = shelf3d(stand, { select, openSelected, wantCover, onReady: () => (keep.disabled = false) });
     drawWall();
   } catch (error) {
-    closeWall();
+    closeWall(true);
     console.error('Bookshelf unavailable', error);
     window.api.library.notify('The bookshelf could not start. Check that 3D graphics are available.');
   } finally {
@@ -1212,17 +1213,37 @@ function drawWall() {
   wall.select(books.includes(wall.selected) ? wall.selected : null);
 }
 
-function closeWall() {
+let wallLeft = null; // ends the fading away of a bookshelf that has been closed, while it lasts
+
+/** Puts the bookshelf away. The page it was opened from is itself again at once; over it
+    the shelves fade away, and the page's parts arrive as they do when a book is put away.
+    With `now` (a book is being opened from the shelf), or where movement is not wanted,
+    the shelves are simply gone. */
+function closeWall(now) {
   if (!wall) return;
   const { made, scene, from } = wall;
   wall = null;
-  scene?.dispose();
+  const gone = () => {
+    wallLeft = null;
+    scene?.dispose();
+    made.remove();
+  };
   made.close();
   $('mist').after($('top'));
-  made.remove();
+  if (now === true || matchMedia('(prefers-reduced-motion: reduce)').matches || document.visibilityState !== 'visible') gone();
+  else {
+    // Closed, a dialog is not shown: this one is, as a picture of itself, until it has faded.
+    made.classList.add('leaving');
+    made.inert = true;
+    wallLeft = gone;
+    // (The books go first, and quickly, so that they are not seen through the page under them.)
+    for (const part of made.querySelectorAll('.wall-stand, .wall-bar')) part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
+    made.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease' }).finished.then(() => wallLeft === gone && gone(), () => wallLeft === gone && gone());
+  }
   shy(Boolean(tab.lights));
   drawCrumbs();
   from.focus({ preventScroll: true });
+  if (now !== true) arrive();
 }
 
 /** Over the Library's list: what each part of a line is. (Its parts are named as a card's

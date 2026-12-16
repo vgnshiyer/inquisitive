@@ -2025,15 +2025,52 @@ body[data-view='collections'] .card-shelf {
   background: var(--panel);
   --paper: var(--panel);
   color: var(--ink);
-  animation: wall-in 0.2s ease;
+  animation: wall-in 0.18s ease-out backwards;
 }
 
+/* It arrives as a page of the app does. Its ground comes first, quickly, over the page it
+   was opened from; then the shelves and the controls under them rise into place and
+   clear, the controls a moment after the shelves. (So the books are hardly seen through
+   the page behind them. The ground fades as a whole, not by its colour: the shelves take
+   their own ground from the colour it has when they are made.) */
 @keyframes wall-in {
   from { opacity: 0; }
 }
 
+@keyframes wall-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes wall-bar-rise {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+}
+
+#wall .wall-stand {
+  animation: wall-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+}
+
+#wall .wall-bar {
+  animation: wall-bar-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.14s backwards;
+}
+
+/* Closed, it fades away over the page it was opened from (app.js), and is in nobody's way
+   while it does. */
+#wall.leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: block;
+  pointer-events: none;
+}
+
+#wall.leaving,
+#wall.leaving :is(.wall-stand, .wall-bar) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  #wall { animation: none; }
+  #wall,
+  #wall :is(.wall-stand, .wall-bar) { animation: none; }
 }
 
 #wall #top {
