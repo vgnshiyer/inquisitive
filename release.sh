@@ -2,19 +2,22 @@
 # Builds what a release carries: `npm run release`.
 #
 # The app is packaged and signed with the Developer ID Application certificate in the
-# keychain, with the hardened runtime (the packager's own signing does it: @electron/osx-sign),
-# then sent to Apple to be notarized, and the ticket is stapled to it. It is put in a disk
-# image beside a shortcut to Applications, and the image is signed, notarized and stapled too.
-# What comes out is dist/Inquisitive-<version>-arm64.dmg, which opens on another Mac with no
-# warning; dist/Inquisitive-<version>-arm64.zip, the same app zipped, which is what an app
+# keychain, with the hardened runtime (the packager's own signing does it: @electron/osx-sign).
+# It is put in a disk image beside a shortcut to Applications, and the image is signed too.
+# What comes out is dist/Inquisitive-<version>-arm64.dmg, which another Mac stops the first
+# time the app in it is opened, until it is allowed in System Settings (the notes say how);
+# dist/Inquisitive-<version>-arm64.zip, the same app zipped, which is what an app
 # already installed fetches to update itself (main.js), so a release carries both, under those
 # names; and beside them dist/Inquisitive-<version>-notes.md: what the release says on GitHub,
 # made from this version's entry in CHANGELOG.md (the same words the app shows under "What's
 # new"), with how to install it and the image's checksum. A version with no entry there is
 # not released.
 #
-# Notarizing asks Apple with credentials kept in the keychain under a name, which you store
-# once yourself (it asks for your Apple ID, an app-specific password and your team ID):
+# With NOTARIZE=1 the app and the image are also sent to Apple to be notarized, and the
+# ticket is stapled to each: then they open on another Mac with no warning, and the notes
+# say so. That needs a paid Apple Developer membership in force. It asks Apple with
+# credentials kept in the keychain under a name, which you store once yourself (it asks for
+# your Apple ID, an app-specific password and your team ID):
 #
 #   xcrun notarytool store-credentials inquisitive
 #
@@ -24,6 +27,7 @@ set -eu
 cd "$(dirname "$0")"
 
 profile="${NOTARY_PROFILE:-inquisitive}"
+notarized="${NOTARIZE:-}"
 identity="$(security find-identity -v -p codesigning | awk '/Developer ID Application/ { print $2; exit }')"
 [ -n "$identity" ] || { echo "No Developer ID Application certificate is in the keychain." >&2; exit 1; }
 version="$(node -p "require('./package.json').version")"
@@ -35,15 +39,18 @@ notes="dist/Inquisitive-$version-notes.md"
 # What the release says, from this version's entry in CHANGELOG.md: its opening line, how to
 # install it, what changed, and (given one) the checksum of the disk image.
 release_notes() {
-  node - "$version" "${1:-}" <<'JS'
-const [version, sum] = process.argv.slice(2);
+  node - "$version" "${1:-}" "$notarized" <<'JS'
+const [version, sum, notarized] = process.argv.slice(2);
 const parts = require('fs').readFileSync('CHANGELOG.md', 'utf8').split(/^## /m).slice(1);
 const part = parts.find((p) => p.split(/[ \n]/)[0] === version);
 if (!part) { console.error(`CHANGELOG.md has no entry for ${version}: write one ("## ${version} - <the day>") before releasing.`); process.exit(1); }
 const [opening, ...rest] = part.slice(part.indexOf('\n') + 1).trim().split(/\n\s*\n/);
 console.log([
   opening,
-  `**Install:** download \`Inquisitive-${version}-arm64.dmg\`, open it, and drag Inquisitive to Applications, replacing the copy that is there. Built for Apple silicon. The app and the disk image are signed with a Developer ID and notarized by Apple.`,
+  `**Install:** download \`Inquisitive-${version}-arm64.dmg\`, open it, and drag Inquisitive to Applications, replacing the copy that is there. Built for Apple silicon.`,
+  notarized
+    ? 'The app and the disk image are signed with a Developer ID and notarized by Apple.'
+    : '**The first time you open it:** the app is signed with a Developer ID but is not notarized by Apple, so macOS says it could not verify the app and does not open it. Open System Settings, go to Privacy & Security, and under Security choose **Open Anyway** beside Inquisitive. It asks once.',
   '**In this release**',
   ...rest,
   ...(sum ? [`SHA-256 of the disk image: \`${sum}\``] : []),
@@ -82,13 +89,16 @@ echo "Packaging and signing $version"
 npm run --silent pack -- --osx-sign.identity="$identity"
 codesign --verify --deep --strict "$app"
 
-echo "Notarizing the app"
-ditto -c -k --keepParent "$app" dist/Inquisitive.zip
-notarize dist/Inquisitive.zip
-rm dist/Inquisitive.zip
-xcrun stapler staple "$app"
+if [ -n "$notarized" ]; then
+  echo "Notarizing the app"
+  ditto -c -k --keepParent "$app" dist/Inquisitive.zip
+  notarize dist/Inquisitive.zip
+  rm dist/Inquisitive.zip
+  xcrun stapler staple "$app"
+fi
 
-# The app as an installed one fetches it to update itself: zipped once it carries its ticket.
+# The app as an installed one fetches it to update itself: zipped once it carries its ticket,
+# if it is to have one.
 echo "Zipping the app"
 rm -f "$zipped"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$zipped"
@@ -102,13 +112,21 @@ rm -f "$image"
 hdiutil create -volname Inquisitive -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$image" > /dev/null
 codesign --sign "$identity" --timestamp "$image"
 
-echo "Notarizing the disk image"
-notarize "$image"
-xcrun stapler staple "$image"
+if [ -n "$notarized" ]; then
+  echo "Notarizing the disk image"
+  notarize "$image"
+  xcrun stapler staple "$image"
+fi
 
-# What Gatekeeper makes of each, as another Mac would ask it.
-spctl -a -t exec -vv "$app"
-spctl -a -t open --context context:primary-signature -vv "$image"
+# What Gatekeeper makes of each, as another Mac would ask it. (Not notarized, each is
+# turned away as "Unnotarized Developer ID": that is the answer to expect, and not a fault.)
+if [ -n "$notarized" ]; then
+  spctl -a -t exec -vv "$app"
+  spctl -a -t open --context context:primary-signature -vv "$image"
+else
+  spctl -a -t exec -vv "$app" || true
+  spctl -a -t open --context context:primary-signature -vv "$image" || true
+fi
 echo "Made $image"
 echo "Made $zipped"
 shasum -a 256 "$image"

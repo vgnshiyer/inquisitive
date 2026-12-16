@@ -50,8 +50,12 @@ What you ask goes from your Mac to the model you chose, and nowhere else.
 ## Install
 
 Download the `.dmg` from the [latest release](../../releases/latest), open it, and drag
-Inquisitive to Applications. It is built for Apple silicon, signed with a Developer ID and
-notarized by Apple.
+Inquisitive to Applications. It is built for Apple silicon and signed with a Developer ID.
+
+From version 0.2.15 the app is not notarized by Apple, so the first time you open a
+downloaded copy macOS says it could not verify the app and does not open it. Open System
+Settings, go to Privacy & Security, and under Security choose **Open Anyway** beside
+Inquisitive. It asks once.
 
 When a newer version is out, a row over Settings in the sidebar says so and opens the page
 to get it from. To know, the app asks GitHub which release is the latest, once a day at
@@ -93,10 +97,11 @@ Application certificate in your keychain, if there is one.
 npm run release
 ```
 
-Builds the app signed with the hardened runtime, has Apple notarize it, and puts it in
-`dist/Inquisitive-<version>-arm64.dmg`, which is signed and notarized too. It needs a
-Developer ID Application certificate in your keychain, and your notarization credentials
-stored once under the name `inquisitive` (`release.sh` says how).
+Builds the app signed with the hardened runtime and puts it in
+`dist/Inquisitive-<version>-arm64.dmg`, which is signed too. It needs a Developer ID
+Application certificate in your keychain. With `NOTARIZE=1` it also has Apple notarize the
+app and the image, which needs a paid Apple Developer membership and your notarization
+credentials stored once under the name `inquisitive` (`release.sh` says how).
 
 What a release says on GitHub is written beside it, in `dist/Inquisitive-<version>-notes.md`,
 from that version's entry in `CHANGELOG.md`: the same words the app shows under "What's
