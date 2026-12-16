@@ -88,19 +88,24 @@ try {
     const r = document.querySelector('.feature-stand').getBoundingClientRect();
     return { x: Math.ceil(r.x), y: Math.ceil(r.y), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1, scale: 1 };
   })()`);
-  // Find the books across the middle of the stand by the cursor each one shows: a hand
-  // that grabs on the raised book, a pointing hand on the others standing beside it.
+  // Find the books across the middle of the stand by the hand the cursor becomes over
+  // one: the widest of them is the raised book, and the rest stand beside it.
   const hand = () => run(`getComputedStyle(document.querySelector('.feature-stand canvas')).cursor`);
   const cy = Math.floor(clip.y + clip.height / 2);
   const middle = (list) => list[list.length >> 1];
   async function across() {
-    const found = { grab: [], pointer: [] };
+    const runs = [];
+    let last = null;
     for (let x = clip.x + 3; x < clip.x + clip.width; x += 3) {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: cy });
-      found[await hand()]?.push(x);
+      const over = await hand() === 'grab';
+      if (over && !last) runs.push(last = []);
+      if (over) last.push(x);
+      else last = null;
     }
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: clip.x + 2, y: clip.y + 2 });
-    return found;
+    const grab = runs.reduce((widest, one) => (one.length > widest.length ? one : widest), []);
+    return { grab, pointer: runs.filter((one) => one !== grab).map(middle) };
   }
   const raisedId = () => run(`document.querySelectorAll('.feature-read').length === 1 && document.querySelector('.feature-read').item.id`);
   const stillOnHome = async () => {

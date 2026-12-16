@@ -624,11 +624,13 @@ function choose(id, shelf = null) {
   tab = TABS.find((entry) => entry.id === id);
   shelfOnly = tab.shelves ? shelf : null; // (one collection by itself, if it was asked for by name on the rail)
   // Going to the Collections page opens the list of them on the rail, if it was folded away.
-  if (tab.shelves && shelvesFolded) {
+  const unfolds = tab.shelves && shelvesFolded;
+  if (unfolds) {
     shelvesFolded = false;
     localStorage.setItem('shelves', 'open');
   }
-  drawRail();
+  if (unfolds) slideShelves(drawRail);
+  else drawRail();
   drawShelf();
   drawCrumbs();
   $('library').scrollTop = 0;
@@ -2296,6 +2298,35 @@ function dragRailShelf(held, down, now) {
 // page.)
 
 let shelvesFolded = localStorage.getItem('shelves') === 'folded'; // the list is folded away
+
+/** The list opens and closes by its height, so what is under it on the rail moves with it,
+    and its names fade as it does: in a little after it begins to open, and out before it has
+    closed. `draw` draws the rail as it is to be. One begun while another runs carries on
+    from where that one had come to. */
+let shelvesSliding = null;
+function slideShelves(draw) {
+  const list = $('rail-shelves');
+  const was = list.hidden ? { height: 0, opacity: 0 } : { height: list.getBoundingClientRect().height, opacity: Number(getComputedStyle(list).opacity) };
+  shelvesSliding?.cancel();
+  shelvesSliding = null;
+  draw();
+  if (!wide || !collections.length || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const opening = !shelvesFolded;
+  list.hidden = false; // (still to be seen while it closes)
+  const full = list.getBoundingClientRect().height;
+  const from = { height: was.height + 'px', opacity: was.opacity };
+  const frames = opening
+    ? [from, { opacity: was.opacity, offset: 0.2 }, { height: full + 'px', opacity: 1 }]
+    : [from, { opacity: 0, offset: 0.6 }, { height: '0px', opacity: 0 }];
+  const run = list.animate(frames, { duration: opening ? 300 : 220, easing: opening ? SOFT : 'ease' });
+  shelvesSliding = run;
+  const done = () => {
+    if (shelvesSliding !== run) return;
+    shelvesSliding = null;
+    list.hidden = shelvesFolded && collections.length > 0;
+  };
+  run.finished.then(done, done);
+}
 
 function drawRailShelves() {
   if (document.body.classList.contains('dragging')) return; // (not from under something being carried)
@@ -7418,7 +7449,7 @@ setInterval(offerUpdate, 6 * 60 * 60 * 1000);
 $('rail-fold').addEventListener('click', () => {
   shelvesFolded = !shelvesFolded;
   localStorage.setItem('shelves', shelvesFolded ? 'folded' : 'open');
-  drawRail(); // (the list, and which of the tab and a name in it is marked)
+  slideShelves(drawRail); // (the list, and which of the tab and a name in it is marked)
 });
 
 $('rail-toggle').addEventListener('click', () => {

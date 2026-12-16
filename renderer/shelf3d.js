@@ -441,7 +441,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
   }
   let cursorAt = null;
   function hand(book) {
-    canvas.style.cursor = !book ? '' : featured && book !== focus ? 'pointer' : 'grab';
+    canvas.style.cursor = book ? 'grab' : '';
   }
   function point(e, hover = true) {
     cursorAt = e && { clientX: e.clientX, clientY: e.clientY };
