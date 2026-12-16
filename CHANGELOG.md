@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.16 - 2026-12-16
+
+The books you are reading stand together on Home.
+
+- Home: while it is a book you are reading, "Continue reading" stands it with the other books you are midway through, up to three more. Click another to bring it up, and the tile's words and its ground become that book's; click the raised book, or the words, to carry on with it.
+- Home: "Also reading" is gone. When the last thing you read is an article or a PDF, the tile shows that alone; whatever else you are midway through is in Library.
+- Sidebar: the list of collections slides open and closed when you fold it away with the arrow, where it used to appear and vanish at once.
+
 ## 0.2.15 - 2026-12-16
 
 A bookshelf: every book in the library on shelves you can turn and pull from, and the book you are reading stands on Home.
