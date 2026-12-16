@@ -326,7 +326,7 @@ const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: '
 const LAYS = [['list', 'List'], ['grid', 'Grid']];
 let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
 let wall = null; // The full-window bookshelf, while open.
-let featurePicture = null; // The most recent still of the book on Home.
+let featureScene = null; // The single book on Home, while visible.
 let featureAvailable = true;
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
@@ -1257,53 +1257,47 @@ function begin(line) {
 
 /** Only the text side of the featured tile resumes the book. */
 function leadTile(item, featured = false) {
-  const made = el('button', featured ? 'card feature-read' : 'card tile lead');
+  const made = el('button', featured ? 'card lead feature-read' : 'card tile lead');
   made.type = 'button';
   made.dataset.hue = hueOf(item);
   const foot = el('span', 'lead-foot');
   foot.append(el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), placed(item));
   made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), foot);
   wire(made, item);
-  if (!featured) tinted(made, item);
+  tinted(made, item);
   return made;
 }
 
 function featureTile(item) {
-  const made = el('section', 'tile full feature');
-  const expand = wallButton('Expand bookshelf');
-  expand.item = item;
-  made.append(leadTile(item, true), expand);
-  if (item.cover === undefined) wantCover(item);
-  showFeature(expand);
+  const made = el('section', 'tile wide tall feature');
+  const stand = el('div', 'feature-stand');
+  stand.tabIndex = 0;
+  stand.setAttribute('role', 'group');
+  stand.setAttribute('aria-label', 'Inspect ' + item.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
+  stand.setAttribute('aria-busy', 'true');
+  made.append(leadTile(item, true), stand, wallButton('Expand bookshelf'));
+  showFeature(stand, item);
   return made;
 }
 
-// Reuse the still when returning from the reader. A replacement cover or
-// edited title needs a new jacket, but changes in reading progress don't.
-async function showFeature(button) {
-  const item = button.item;
-  const key = JSON.stringify([item.id, item.file, item.title, item.author, item.cover, item.pages, item.sections]);
-  button.setAttribute('aria-busy', 'true');
+async function showFeature(stand, item) {
   try {
-    const { portrait } = await import('./binding.js');
-    if (!button.isConnected) return;
-    if (featurePicture?.key !== key) featurePicture = { key, picture: portrait(item) };
-    const image = await featurePicture.picture;
-    if (!button.isConnected || featurePicture.key !== key) return;
-    const picture = el('canvas', 'feature-stand');
-    picture.width = image.width;
-    picture.height = image.height;
-    picture.getContext('2d').drawImage(image, 0, 0);
-    picture.setAttribute('aria-hidden', 'true');
-    button.querySelector('.feature-stand')?.remove();
-    button.append(picture);
-    button.setAttribute('aria-busy', 'false');
+    const { shelf3d } = await import('./shelf3d.js');
+    if (!stand.isConnected || open) return;
+    featureScene = shelf3d(stand, {
+      featured: item, wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
+    });
   } catch (error) {
-    if (!button.isConnected) return;
+    if (!stand.isConnected || open) return;
     console.warn('Falling back to the reading tile', error);
     featureAvailable = false;
     drawShelf();
   }
+}
+
+function clearFeature() {
+  featureScene?.dispose();
+  featureScene = null;
 }
 
 /** What else you are reading, on Home: a row of cards, each its item's cover on a ground
@@ -1396,8 +1390,7 @@ function listTile(name, list, size = '', least = 3) {
   return made;
 }
 
-/** Home's featured book stands above the week and a highlight or other
-    reading. For an article or PDF, keep the reading tile beside the week. */
+/** The reading tile sits beside the week and a highlight or other reading. */
 function home() {
   if (!items.length) {
     const made = el('div', 'home-empty');
@@ -1421,7 +1414,6 @@ function home() {
   made.append(week);
   if (recall) made.append(recall);
   else if (lists.length) made.append(alsoTile(lists.shift()[1], 'wide'));
-  else if (featured) week.classList.add('full');
   else if (lead) week.classList.add('tall');
   // The rest, under those, each across the page: what else you are reading, then what was
   // added lately. (With nothing for there, the tiles share the window's height between them.)
@@ -1482,7 +1474,7 @@ function covered(made, item) {
     on the tile's own dark. */
 function tinted(made, item) {
   if (item.cover === undefined) return void wantCover(item);
-  if (item.cover === 'none' || !item.file || made.querySelector('.lead-cover, .lead-scene')) return;
+  if (item.cover === 'none' || !item.file || made.querySelector('.lead-haze, .lead-scene')) return;
   const from = 'book://c/' + encodeURIComponent(item.file);
   const shown = (name) => {
     const picture = el('img', name);
@@ -1491,10 +1483,13 @@ function tinted(made, item) {
     picture.src = from;
     return picture;
   };
-  const scene = item.kind === 'article' ? shown('lead-scene') : el('span', 'lead-haze');
-  const cover = item.kind === 'article' ? null : shown('lead-cover');
+  // The interactive book stands over the same blur as a flat cover.
+  // Only the flat version needs a second image in front.
+  const article = item.kind === 'article';
+  const background = shown(article ? 'lead-scene' : '');
+  const scene = article ? background : el('span', 'lead-haze');
+  const cover = article || made.classList.contains('feature-read') ? null : shown('lead-cover');
   if (cover) {
-    scene.append(shown(''));
     whole(cover, item);
     // (A first page kept before it was asked which way it lies is asked now, once.)
     if (item.kind === 'pdf' && !item.across) {
@@ -1505,6 +1500,9 @@ function tinted(made, item) {
         made.classList.add('across');
       });
     }
+  }
+  if (!article) {
+    scene.append(background);
     // (Shown once it is known how far to dim it: at once, if it has been worked out before.
     // A cover with no colour to speak of is not shown at all.)
     const lay = (dim) => {
@@ -1517,7 +1515,7 @@ function tinted(made, item) {
   }
   // A picture that is no longer where it was kept is made again, and the tile shown as it
   // would be without one until then.
-  (cover ?? scene).addEventListener('error', () => {
+  (cover ?? background).addEventListener('error', () => {
     scene.remove();
     cover?.remove();
     made.classList.remove('scenic', 'pictured', 'bound', 'across');
@@ -1527,8 +1525,8 @@ function tinted(made, item) {
   });
   made.append(scene, ...(cover ? [cover] : []));
   made.classList.add('scenic');
-  made.classList.toggle('pictured', Boolean(cover));
-  made.classList.toggle('bound', item.kind === 'book');
+  made.classList.toggle('pictured', !article);
+  made.classList.toggle('bound', Boolean(cover && item.kind === 'book'));
   made.classList.toggle('across', Boolean(cover && item.across)); // (a slide stands as it lies)
 }
 
@@ -1608,8 +1606,7 @@ async function makeCovers() {
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
     for (const shown of document.querySelectorAll('.also-card')) if (shown.item === item) alsoCovered(shown, item);
     wall?.scene?.covered(item);
-    const preview = document.querySelector('.feature .wall-open');
-    if (preview?.item === item) showFeature(preview);
+    featureScene?.covered(item);
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
   }
   coverBusy = false;
@@ -3394,6 +3391,7 @@ async function addArticle(address) {
 /** Draws the page the rail has chosen. Whatever changes the library draws it again, so this
     is also where the library is kept. */
 function drawShelf() {
+  clearFeature();
   save();
   drawRail(); // (the collections may have changed: the rail lists them, and marks the one shown by itself)
   if (wall) drawWall();
@@ -3510,6 +3508,7 @@ function drawPage() {
 }
 
 function read(item) {
+  clearFeature();
   shut();
   open = item;
   item.opened = Date.now();

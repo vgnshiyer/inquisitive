@@ -1,4 +1,4 @@
-// The sample books have no cover files. Inspecting them should never start a reading session.
+// Inspecting a book should never start a reading session.
 import { png, start } from './helpers/base.mjs';
 
 const { run, send, on, wait, tab, stop, logs } = await start(import.meta.dirname + '/..', import.meta.dirname + '/out/bookshelf');
@@ -78,7 +78,12 @@ try {
   await until(() => run(`document.readyState === 'complete' && !!document.querySelector('[data-tab="library"]')`), 'the app');
   await tab('home');
   const before = await readingHistory();
-  await until(() => run(`!!document.querySelector('.feature .wall-open[aria-busy="false"] .feature-stand')`), 'the featured book');
+  await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas')`), 'the featured book');
+  show('half-width feature beside the stacked tiles', await run(`(() => {
+    const [feature, week, also] = ['.feature', '.week', '.also'].map(s => document.querySelector(s).getBoundingClientRect());
+    return Math.abs(feature.width - week.width) < 1 && feature.right < week.left &&
+      feature.top === week.top && also.left === week.left && feature.bottom === also.bottom;
+  })()`));
   const clip = await run(`(() => {
     const r = document.querySelector('.feature-stand').getBoundingClientRect();
     return { x: Math.ceil(r.x), y: Math.ceil(r.y), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1, scale: 1 };
@@ -101,20 +106,48 @@ try {
     return h > height / 2 && w / h > .5 && w / h < .8;
   }
   show('Home features only the current book', await singleCover() && await run(`document.querySelector('.feature-read').item.id === 'geb' && !document.querySelector('#heading-side .wall-open')`));
-  // Even with motion enabled, moving across the cover should leave it still.
-  // Compare just the jacket, clear of any button hover treatment.
-  await scheme('light', 'no-preference');
   const cx = Math.floor(clip.x + clip.width / 2), cy = Math.floor(clip.y + clip.height / 2);
-  async function jacket(x) {
-    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: cy });
-    await wait(300);
+  const stillOnHome = async () => {
+    await redraw();
+    return await run(`tab.home && !wall && !open`) && await readingHistory() === before;
+  };
+  await press(cx, cy);
+  show('clicking the featured book stays on Home', await stillOnHome());
+  const ring = () => run(`document.activeElement.matches('.feature-stand:focus-visible')`);
+  const pointerRing = await ring();
+  await press(clip.x + 24, cy);
+  show('clicking beside the featured book stays on Home', await stillOnHome());
+
+  // Compare the print itself, clear of the shadow, focus outline and expand icon.
+  async function jacket() {
+    await redraw();
     const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: cx - 30, y: cy - 48, width: 60, height: 96, scale: 1 } });
     return data;
   }
-  show('Home preview is static', await jacket(cx - 28) === await jacket(cx + 28));
+  const hand = () => run(`getComputedStyle(document.querySelector('.feature-stand canvas')).cursor`);
+  await run(`document.querySelector('.feature-stand').focus()`);
+  const initial = await jacket();
+  await key('ArrowRight');
+  const rotated = await jacket();
+  show('book focus ring is reserved for keyboard input', !pointerRing && await ring());
+  await key('Escape');
+  show('arrow rotates the featured book and Escape resets it', initial !== rotated && initial === await jacket() && await stillOnHome());
+  await scheme('light', 'no-preference');
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy });
+  const over = await hand();
+  await wait(300);
+  const front = await jacket();
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx + 55, y: cy + 14, button: 'left', buttons: 1 });
+  const held = await hand();
+  await wait(300);
+  const turned = await jacket();
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx + 55, y: cy + 14, button: 'left', clickCount: 1 });
+  show('featured book cursor on hover and drag', [over, held]);
+  show('dragging turns the featured book without leaving Home', front !== turned && await stillOnHome());
   await scheme('light');
-  await openShelf('.feature-stand');
-  show('clicking the preview expands without reading', await run('!open') && await readingHistory() === before);
+  await openShelf('.feature .wall-open .icon');
+  show('expand icon opens the bookshelf without reading', await run('!open') && await readingHistory() === before);
   show('Home inert', await run(`document.querySelector('.wall-open').focus(); !!document.activeElement.closest('#wall')`));
   show('bookshelf controls', await run(`['#wall #crumbs .step', '#wall #crumbs .here', '.wall-bar .seg .pill:first-child', '.wall-bar .seg .pill:last-child', '.wall-keep'].map(selector => document.querySelector(selector)?.textContent.trim())`));
   await click('.wall-bar .pill:first-child');
@@ -241,6 +274,29 @@ try {
   await key('Escape');
   await redraw();
   show('ordinary reader returns to library', direct && await run(`document.body.dataset.screen === 'library' && !document.querySelector('#wall')`));
+
+  // The sample books have no covers. Give the current book a bright jacket
+  // in the test library to check the same blur and dimming used by the flat tile.
+  await run(`(async () => {
+    const cover = new OffscreenCanvas(32, 48);
+    const pen = cover.getContext('2d');
+    pen.fillStyle = '#ffcc66';
+    pen.fillRect(0, 0, cover.width, cover.height);
+    const jpeg = await cover.convertToBlob({ type: 'image/jpeg' });
+    const file = 'Books/featured.epub';
+    await window.api.library.keepCover(file, new Uint8Array(await jpeg.arrayBuffer()));
+    Object.assign(items.find(item => item.id === 'geb'), { file, cover: '#ffcc66', opened: Date.now() });
+    choose('home');
+  })()`);
+  await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas') &&
+    !!document.querySelector('.feature-read .lead-haze.ready img')?.naturalWidth`), 'the blurred cover');
+  show('current cover is blurred and dimmed behind the 3D book', await run(`(() => {
+    const image = document.querySelector('.feature-read .lead-haze img');
+    const canvas = document.querySelector('.feature-stand canvas');
+    return image.src === 'book://c/' + encodeURIComponent(going().lead.file) &&
+      getComputedStyle(image).filter.includes('blur(48px)') && parseFloat(getComputedStyle(image).getPropertyValue('--dim')) < 1 &&
+      canvas.getContext('webgl2').getContextAttributes().alpha && !document.querySelector('.feature .lead-cover');
+  })()`));
 
   await run(`items.find(item => item.id === 'shannon').opened = Date.now() + 1000; choose('home')`);
   show('PDF lead keeps the original tile and shelf access', await run(`!document.querySelector('.feature') && document.querySelector('.card.lead').item.id === 'shannon' && !!document.querySelector('#heading-side .wall-open')`));

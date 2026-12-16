@@ -1083,16 +1083,6 @@ body[data-view='home'] #shelf-head {
   min-height: 0;
 }
 
-/* The featured book has the first row to itself. Without lists below the tiles
-   it can use more of the window. */
-.tiles:has(.feature) {
-  grid-template-rows: minmax(220px, 1.6fr);
-}
-
-.tiles-page > .tiles:has(.feature) {
-  grid-template-rows: clamp(220px, 32.5vh, 340px);
-}
-
 .tiles-rest {
   display: flex;
   flex: 1;
@@ -1558,7 +1548,7 @@ body[data-view='home'] #shelf-head {
 
 /* And the cover itself stands at the tile's right, over the words' foot: as wide as a third
    of the tile, or as the tile's height allows, and the words keep clear of it. */
-.card.lead.pictured {
+.card.lead.pictured:not(.feature-read) {
   --wide: min(31cqw, (100cqh - 112px) * 2 / 3, 200px);
   position: relative;
   container-type: size;
@@ -1589,8 +1579,8 @@ body[data-view='home'] #shelf-head {
 }
 
 /* (The tile's last line is under the cover, and runs the tile's width.) */
-.pictured > .tile-label,
-.pictured > .lead-title {
+.pictured:not(.feature-read) > .tile-label,
+.pictured:not(.feature-read) > .lead-title {
   margin-right: calc(var(--wide) + 22px);
 }
 
@@ -1636,71 +1626,54 @@ body[data-view='home'] #shelf-head {
   height: 24px;
 }
 
-.card.tile.lead .ring-track {
+.card.lead .card-ring .ring-track {
   stroke: color-mix(in srgb, var(--on) 22%, transparent);
 }
 
-.card.tile.lead .ring-done {
+.card.lead .card-ring .ring-done {
   stroke: var(--on);
 }
 
-/* A single featured book. The jacket and expand icon are one button. */
+/* The reading action supplies the blurred cover behind the 3D book.
+   The book and expand button each receive their own pointer events. */
 .tile.feature {
   --warm: light-dark(#efe6d6, #352d25);
+  --inset: clamp(18px, 5.5cqw, 26px);
   display: grid;
   position: relative;
-  grid-template-columns: 50% 50%;
+  container-type: inline-size;
+  grid-template-columns: 54% 46%;
+  grid-template-rows: minmax(0, 1fr) 56px;
   overflow: hidden;
   padding: 0;
   background: linear-gradient(115deg, color-mix(in srgb, var(--warm) 60%, var(--panel)), var(--warm));
 }
 
 .feature .card.feature-read {
-  --quiet: var(--soft);
+  grid-area: 1 / 1 / -1 / -1;
   flex-direction: column;
   align-items: stretch;
   gap: 0;
   height: auto;
   margin: 0;
-  padding: clamp(18px, 2.6vh, 28px) 0 clamp(16px, 2.4vh, 26px) clamp(22px, 2.9cqw, 32px);
+  padding: 24px var(--inset) 22px;
   border-radius: var(--panel-radius);
   background: none;
 }
 
-.feature-read .tile-label {
-  color: color-mix(in srgb, var(--ink) 90%, var(--warm));
+.feature .feature-read:not(.scenic) {
+  --on: var(--ink);
+  --quiet: var(--soft);
 }
 
 .feature-read .lead-title {
-  font-size: clamp(26px, min(3.8cqw, 4.6vh), 38px);
+  max-width: calc(54cqw - var(--inset));
+  font-size: clamp(26px, 7.2cqw, 39px);
   line-height: 1.08;
   letter-spacing: -0.028em;
   text-wrap: balance;
   overflow-wrap: anywhere;
   -webkit-line-clamp: 4;
-  transition: color 0.2s ease;
-}
-
-.feature-read:hover .lead-title {
-  color: color-mix(in srgb, var(--ink) 75%, var(--warm));
-}
-
-.feature-read .lead-foot {
-  justify-content: flex-start;
-  gap: 16px;
-}
-
-.feature-read .lead-by {
-  flex: 0 1 auto;
-}
-
-.feature-read .card-ring {
-  width: 20px;
-  height: 20px;
-}
-
-.feature .card.feature-read .ring-done {
-  stroke: var(--ink);
 }
 
 /* Home, while the library has nothing in it: the one panel, with the line and the button. */
@@ -1775,7 +1748,8 @@ body[data-view='home'] #shelf-head {
   outline-offset: 2px;
 }
 
-.card:not(.lead):focus-visible {
+.card:not(.lead):focus-visible,
+.feature-read:focus-visible {
   outline-offset: -2px;
 }
 
@@ -2000,29 +1974,37 @@ body[data-view='collections'] .card-shelf {
 .wall-open .icon { mask-image: url(icons/books-phosphor.svg); width: 18px; height: 18px; }
 
 .feature .wall-open {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  container-type: size;
-  border-radius: var(--panel-radius);
-  outline-offset: -3px;
+  position: absolute;
+  top: 10px;
+  right: 12px;
   background: none;
 }
 
-.feature .wall-open .icon {
-  position: absolute;
-  top: 17px;
-  right: 19px;
-  mask-image: url(icons/expand-linear.svg);
+.feature .wall-open:hover { background: var(--hover); }
+.feature .wall-open .icon { mask-image: url(icons/expand-linear.svg); }
+
+.feature:has(.scenic) {
+  --ink: #f5f3ee;
+  --soft: color-mix(in srgb, var(--ink) 82%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .feature-stand {
-  display: block;
-  height: min(87cqh, 100cqw);
-  width: auto;
-  transform: translateY(-3%);
-  filter: drop-shadow(6cqh 8cqh 1.6cqh light-dark(#271d164d, #0009));
+  position: relative;
+  grid-area: 1 / 2;
+  min-height: 0;
+  touch-action: none;
+}
+
+.feature-stand:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: -3px;
+  border-radius: var(--panel-radius);
+}
+
+.feature-stand canvas {
+  position: absolute;
+  inset: 0;
 }
 
 /* Leave room for the Collections heading with the sidebar expanded. */
@@ -2071,7 +2053,8 @@ body[data-view='collections'] .card-shelf {
   outline: none;
 }
 
-.wall-stand canvas {
+.wall-stand canvas,
+.feature-stand canvas {
   display: block;
   width: 100%;
   height: 100%;
