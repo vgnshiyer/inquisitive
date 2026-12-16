@@ -371,16 +371,19 @@ export function bind(item, renderer, changed, scale, light) {
       pen.restore();
       quality = image.height;
       map.needsUpdate = true;
-      changed();
+      changed?.();
     } catch {
       // Missing cache, unavailable file or undecodable picture: keep the printed cover.
     } finally {
       image?.close();
     }
   }
-  if (item.cover && item.cover !== 'none') loadCover(paint, false);
+  // The shelf updates as queued covers arrive. A still needs its one
+  // cached jacket before the first and only frame is drawn.
+  if (changed && item.cover && item.cover !== 'none') loadCover(paint, false);
   return {
     group, thick, exposure: uniforms.exposure,
+    ready: changed ? null : paint(false),
     upgrade() {
       if (!upgraded) loadCover(paint, true);
       upgraded = true;
@@ -395,4 +398,28 @@ export function bind(item, renderer, changed, scale, light) {
       group.removeFromParent();
     },
   };
+}
+
+// Home uses the same binding and lighting as the shelf, seen at a slight
+// angle. Keep only the flat print, so Home needs no live WebGL context.
+export async function portrait(item) {
+  await typeReady;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  let book;
+  try {
+    renderer.setSize(720, 960, false);
+    const camera = new THREE.PerspectiveCamera(15, 3 / 4, 100, 3500);
+    camera.position.z = 2400;
+    const scene = new THREE.Scene();
+    book = bind(item, renderer, null, 1.6, new THREE.Vector2(.18, -.225));
+    book.group.rotation.set(.08, -Math.PI / 2 + .44, 0, 'XYZ');
+    scene.add(book.group);
+    await book.ready;
+    renderer.render(scene, camera);
+    return await createImageBitmap(renderer.domElement);
+  } finally {
+    book?.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
 }

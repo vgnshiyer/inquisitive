@@ -1,6 +1,6 @@
-Home starts with the current cover facing out	true
-Home picks another book without changing the reading target	true
-Home inspection preserves reading history	true
+Home features only the current book	true
+Home preview is static	true
+clicking the preview expands without reading	true
 Home inert	true
 bookshelf controls	["Home","Bookshelf","Collection","Author","Save picture"]
 opens spine out	true
@@ -28,8 +28,8 @@ one book in collection	true
 no books in collection	true
 no bookshelf on Library	true
 ordinary reader returns to library	true
-Home keeps the PDF lead beside the shelf	true
+PDF lead keeps the original tile and shelf access	true
 Home with no books keeps the PDF lead	true
-Home with no reading in progress features the newest book	true
+Home with no reading in progress keeps shelf access only	true
 drag from last row	true
 logs	"[]"

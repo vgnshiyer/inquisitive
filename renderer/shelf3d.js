@@ -13,14 +13,14 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 // Break rows near equal shares of the total spine width. Try another row
 // only while the available height could still give us larger books.
-function shelves(books, width, height, maxScale) {
+function shelves(books, width, height) {
   const spans = books.map((item) => thickness(item) + GAP);
   const total = spans.reduce((sum, span) => sum + span, 0);
   const extra = FACE + GAP - spans.reduce((least, span) => Math.min(least, span));
   let best;
   for (let count = 1; count <= books.length; count++) {
     const high = COVER + (count - 1) * (TALL + APART);
-    const scale = Math.min(maxScale, height / high);
+    const scale = Math.min(height / 800, (height - 112) / high);
     if (best && scale <= best.unit) break;
     const rows = [];
     let used = 0, start = 0, left = 0, widest = 0;
@@ -36,7 +36,7 @@ function shelves(books, width, height, maxScale) {
     }
     rows.push(books.slice(start));
     widest = Math.max(widest, used - left);
-    const unit = Math.min(scale, width / (widest + extra));
+    const unit = Math.min(scale, (width - 112) / (widest + extra));
     if (!best || unit > best.unit) best = { unit, rows, high };
   }
   return best;
@@ -136,11 +136,7 @@ function shadow(plane, panel) {
   };
 }
 
-export function shelf3d(stand, { select, wantCover, onReady, compact = false }) {
-  // On Home, keep the last spine clear of the expand button, even on a
-  // tightly packed row. Leave the rest of the height for the books.
-  const padX = compact ? 48 : 56;
-  const padY = compact ? 22 : 56;
+export function shelf3d(stand, { select, wantCover, onReady }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
@@ -216,8 +212,8 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
   }
 
   function arrange(snap = false, previous = null) {
-    if (!books.length || width <= padX * 2 || height <= padY * 2) return;
-    layout ??= shelves(books, width - padX * 2, height - padY * 2, height / 800);
+    if (!books.length || width <= 112 || height <= 112) return;
+    layout ??= shelves(books, width, height);
     const { rows, high } = layout;
     const oldUnit = unit;
     unit = layout.unit;
@@ -226,7 +222,7 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
     const wanted = new Set(books);
     for (const item of volumes.keys()) if (!wanted.has(item)) remove(item);
     // Bound the total jacket texture area as the number of spines increases.
-    const scale = (compact ? 1 : 2) * Math.min(1, Math.sqrt(10 / books.length));
+    const scale = Math.min(2, Math.sqrt(40 / books.length));
     const since = performance.now();
     const selected = books[index];
     focus = null;
@@ -256,7 +252,7 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
         book.since = since;
         if (item === selected) {
           focus = book;
-          if (!compact) book.binding.upgrade();
+          book.binding.upgrade();
           // At very small sizes the label would cover the next row.
           const below = APART * unit >= 64 ? COVER / 2 - y : high / 2;
           stand.style.setProperty('--caption-left', width / 2 + x * unit + 'px');
@@ -350,16 +346,12 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
     if (moving) draw();
   }
 
-  // The light follows the pointer across the whole tile or dialog. Measure
-  // the canvas separately for picking and tilting, even after Home scrolls.
-  function relative(e, element) {
-    const rect = element.getBoundingClientRect();
-    return { x: 2 * (e.clientX - rect.left) / rect.width - 1, y: 1 - 2 * (e.clientY - rect.top) / rect.height };
-  }
+  // The light follows the pointer over the whole dialog, independently of
+  // the much smaller tilt gesture on the selected cover.
   function illuminate(e) {
     if (e.pointerType === 'touch' || reduced.matches) return;
-    const { x, y } = relative(e, stand.parentElement);
-    pointer.set(clamp(x, -1, 1), clamp(y, -1, 1));
+    pointer.set(clamp(2 * e.clientX / width - 1, -1, 1),
+                clamp(1 - 2 * e.clientY / stand.parentElement.clientHeight, -1, 1));
     draw();
   }
   function resetLight() {
@@ -371,7 +363,9 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
 
   const ray = new THREE.Raycaster();
   function under(e) {
-    ray.setFromCamera(relative(e, canvas), camera);
+    const x = 2 * e.clientX / width - 1;
+    const y = 1 - 2 * e.clientY / height;
+    ray.setFromCamera({ x, y }, camera);
     const hit = ray.intersectObjects([...volumes.values()].map((book) => book.binding.group), true)[0];
     return hit ? volumes.get(hit.object.parent.userData.item) : null;
   }
@@ -408,9 +402,8 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
       draw();
     } else {
       if (focus && !sort) {
-        const { x, y } = relative(e, canvas);
-        mouseX = clamp((x * width / 2 / unit - focus.at.x) / (DEEP / 2), -1, 1);
-        mouseY = clamp((focus.at.y - y * height / 2 / unit) / (TALL / 2), -1, 1);
+        mouseX = clamp(((e.clientX - width / 2) / unit - focus.at.x) / (DEEP / 2), -1, 1);
+        mouseY = clamp(((e.clientY - height / 2) / unit + focus.at.y) / (TALL / 2), -1, 1);
       }
       point(e);
     }
@@ -466,7 +459,7 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
       const book = volumes.get(item);
       if (!book) return;
       dress(book, book.scale);
-      if (!compact && book === focus) book.binding.upgrade();
+      if (book === focus) book.binding.upgrade();
       draw();
     },
     save() {
@@ -490,7 +483,6 @@ export function shelf3d(stand, { select, wantCover, onReady, compact = false }) 
       plane.dispose();
       scheme.removeEventListener('change', paper);
       renderer.dispose();
-      renderer.forceContextLoss();
     },
   };
 }

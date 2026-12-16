@@ -27,11 +27,12 @@ async function key(key) {
   for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 });
 }
 
-// Find each row's outer spines on the light panel, clear of the controls. This also
+// Find each row's first dark spine on the light panel, clear of the controls. This also
 // catches a blank WebGL canvas without depending on exact colours or antialiasing.
-async function rows(clip = { x: 0, y: 48, width: 1000, height: 460 }) {
+async function rows() {
   await redraw();
-  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } });
+  const top = 48;
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: top, width: 1000, height: 460, scale: 1 } });
   const { width, height, at } = png(Buffer.from(data, 'base64'));
   const found = [];
   let row;
@@ -42,21 +43,15 @@ async function rows(clip = { x: 0, y: 48, width: 1000, height: 460 }) {
       row = null;
       continue;
     }
-    let right = width - 1;
-    while (right > x && at(right, y).every((channel) => channel > 135)) right -= 2;
     if (!row) {
-      row = { x, right, start: y };
+      row = { x, start: y };
       found.push(row);
     }
     row.x = Math.min(row.x, x);
-    row.right = Math.max(row.right, right);
     row.end = y;
   }
   if (!found.length) throw new Error('No book spines rendered');
-  return found.map(({ x, right, start, end }) => {
-    const y = clip.y + (start + end) / 2;
-    return { first: [clip.x + x + 6, y], last: [clip.x + right - 6, y], width: right - x };
-  });
+  return found.map(({ x, start, end }) => [x + 6, top + (start + end) / 2]);
 }
 
 // Check the actual background behind the books against a Home panel beneath it.
@@ -67,8 +62,8 @@ async function matchesPanel() {
   return png(Buffer.from(data, 'base64')).at(4, 4).every((channel, i) => Math.abs(channel - panel[i]) < 3);
 }
 
-async function openShelf() {
-  await click('.wall-open');
+async function openShelf(selector = '.wall-open') {
+  await click(selector);
   await until(() => run(`!!document.querySelector('#wall .wall-stand canvas') && !!document.querySelector('.wall-keep:enabled')`), 'the bookshelf');
 }
 
@@ -83,23 +78,43 @@ try {
   await until(() => run(`document.readyState === 'complete' && !!document.querySelector('[data-tab="library"]')`), 'the app');
   await tab('home');
   const before = await readingHistory();
-  await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas')`), 'the Home shelf');
-  // Sample only the middle of the shelf so the expand button and caption
-  // cannot be mistaken for a book. The sample's first book is the lead.
-  const strip = await run(`(() => {
-    const r = document.querySelector('.feature-stand canvas').getBoundingClientRect();
-    return { x: Math.ceil(r.x), y: Math.round(r.y + r.height / 2) - 6, width: Math.floor(r.width) - 1, height: 13 };
+  await until(() => run(`!!document.querySelector('.feature .wall-open[aria-busy="false"] .feature-stand')`), 'the featured book');
+  const clip = await run(`(() => {
+    const r = document.querySelector('.feature-stand').getBoundingClientRect();
+    return { x: Math.ceil(r.x), y: Math.ceil(r.y), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1, scale: 1 };
   })()`);
-  const [featured] = await rows(strip);
-  await press(...featured.first);
-  const [returned] = await rows(strip);
-  show('Home starts with the current cover facing out', featured.width > returned.width && await run(`document.querySelector('.feature-read').item.id === 'geb' && document.querySelector('.feature-caption').hidden`));
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: returned.last[0], y: returned.last[1] });
-  const hand = await run(`getComputedStyle(document.querySelector('.feature-stand canvas')).cursor === 'grab'`);
-  await press(...returned.last);
-  show('Home picks another book without changing the reading target', hand && await run(`!open && document.querySelector('.feature-caption:not([hidden])')?.textContent.includes('The Art of Doing Science and Engineering') && document.querySelector('.feature-read').item.id === 'geb'`));
-  show('Home inspection preserves reading history', await readingHistory() === before);
-  await openShelf();
+  // Measure the dark sample cover through its centre, away from the expand
+  // button. A lone face-out book is about two thirds as wide as it is tall.
+  async function singleCover() {
+    await redraw();
+    const { data } = await send('Page.captureScreenshot', { format: 'png', clip });
+    const { width, height, at } = png(Buffer.from(data, 'base64'));
+    function span(length, pixel) {
+      const dark = (i) => pixel(i).some((channel) => channel < 135);
+      let lo = 0, hi = length - 1;
+      while (lo <= hi && !dark(lo)) lo++;
+      while (hi >= lo && !dark(hi)) hi--;
+      return hi - lo + 1;
+    }
+    const w = span(width, (x) => at(x, Math.floor(height / 2)));
+    const h = span(height, (y) => at(Math.floor(width / 2), y));
+    return h > height / 2 && w / h > .5 && w / h < .8;
+  }
+  show('Home features only the current book', await singleCover() && await run(`document.querySelector('.feature-read').item.id === 'geb' && !document.querySelector('#heading-side .wall-open')`));
+  // Even with motion enabled, moving across the cover should leave it still.
+  // Compare just the jacket, clear of any button hover treatment.
+  await scheme('light', 'no-preference');
+  const cx = Math.floor(clip.x + clip.width / 2), cy = Math.floor(clip.y + clip.height / 2);
+  async function jacket(x) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: cy });
+    await wait(300);
+    const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: cx - 30, y: cy - 48, width: 60, height: 96, scale: 1 } });
+    return data;
+  }
+  show('Home preview is static', await jacket(cx - 28) === await jacket(cx + 28));
+  await scheme('light');
+  await openShelf('.feature-stand');
+  show('clicking the preview expands without reading', await run('!open') && await readingHistory() === before);
   show('Home inert', await run(`document.querySelector('.wall-open').focus(); !!document.activeElement.closest('#wall')`));
   show('bookshelf controls', await run(`['#wall #crumbs .step', '#wall #crumbs .here', '.wall-bar .seg .pill:first-child', '.wall-bar .seg .pill:last-child', '.wall-keep'].map(selector => document.querySelector(selector)?.textContent.trim())`));
   await click('.wall-bar .pill:first-child');
@@ -110,8 +125,8 @@ try {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     return cursor();
   };
-  const cursors = [await hover(...spines[0].first)];
-  await press(...spines[0].first);
+  const cursors = [await hover(...spines[0])];
+  await press(...spines[0]);
   show('spine selection', await title() === 'Gödel, Escher, Bach');
   await redraw();
   const centre = await coverX();
@@ -228,7 +243,7 @@ try {
   show('ordinary reader returns to library', direct && await run(`document.body.dataset.screen === 'library' && !document.querySelector('#wall')`));
 
   await run(`items.find(item => item.id === 'shannon').opened = Date.now() + 1000; choose('home')`);
-  show('Home keeps the PDF lead beside the shelf', await run(`document.querySelector('.feature-read').item.id === 'shannon' && !!document.querySelector('.feature .wall-open')`));
+  show('PDF lead keeps the original tile and shelf access', await run(`!document.querySelector('.feature') && document.querySelector('.card.lead').item.id === 'shannon' && !!document.querySelector('#heading-side .wall-open')`));
   await run(`items = items.filter(item => item.kind !== 'book'); drawShelf()`);
   show('Home with no books keeps the PDF lead', await run(`!document.querySelector('.wall-open, .feature') && document.querySelector('.card.lead').item.id === 'shannon'`));
 
@@ -236,10 +251,10 @@ try {
   // The last row should be reachable without scrolling.
   await scheme('light');
   await run(`items = Array.from({ length: 36 }, (_, i) => ({ ...SAMPLE[0], id: 'book' + i, title: 'Book ' + (i + 1), added: i, progress: 0, cover: '#205448' })); drawShelf()`);
-  show('Home with no reading in progress features the newest book', await run(`document.querySelector('.feature-read').item.id === 'book35' && !document.querySelector('.feature').textContent.includes('Continue reading')`));
+  show('Home with no reading in progress keeps shelf access only', await run(`!document.querySelector('.feature, .card.lead') && !!document.querySelector('#heading-side .wall-open')`));
   await openShelf();
   const many = await rows();
-  const [x, y] = many.at(-1).first;
+  const [x, y] = many.at(-1);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 40, y, button: 'left', buttons: 1 });
   await redraw();
