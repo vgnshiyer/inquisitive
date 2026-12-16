@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.15 - 2026-12-16
+
+A bookshelf: every book in the library on shelves you can turn and pull from, and the book you are reading stands on Home.
+
+- Bookshelf: a view of its own, the whole window, with every book spine out on shelves, arranged by collection or by author. Click a book to pull it out and see its cover; click it again to read it. The arrow keys move along the shelf, Enter chooses a book and Escape puts it back. "Save picture" keeps a picture of the shelf. The shelves rise into place as the app's pages do, and fade away over the page you came from.
+- Home: when it is a book you are reading, "Continue reading" shows it as a book, standing over its blurred cover. Drag it, or use the arrow keys, to turn it; the words beside it still open it. The button on the tile opens the bookshelf.
+- Collections: a button for the bookshelf stands beside the choice of list or grid. With one collection open, the shelf holds that collection's books.
+
 ## 0.2.14 - 2026-12-11
 
 Contents shows the page each chapter begins on, and switching between pages and scrolling no longer stalls.
