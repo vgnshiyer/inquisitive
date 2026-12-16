@@ -336,6 +336,8 @@ export function shelf3d(stand, { select, wantCover, onReady }) {
       shadow.set(group, thick, lens, light, turn + .55 * book.hover + 2 * rise);
     }
     renderer.render(scene, camera);
+    // A turn or sort can move a book under a stationary mouse.
+    if (!moving && !drag && cursorAt) hand(under(cursorAt));
     if (!painted) {
       painted = true;
       onReady();
@@ -367,9 +369,15 @@ export function shelf3d(stand, { select, wantCover, onReady }) {
     const hit = ray.intersectObjects([...volumes.values()].map((book) => book.binding.group), true)[0];
     return hit ? volumes.get(hit.object.parent.userData.item) : null;
   }
-  function point(book) {
-    near = book;
-    stand.style.cursor = !book ? '' : book === focus ? 'grab' : 'pointer';
+  let cursorAt = null;
+  function hand(book) {
+    canvas.style.cursor = book ? 'grab' : '';
+  }
+  function point(e, hover = true) {
+    cursorAt = e && { clientX: e.clientX, clientY: e.clientY };
+    const book = e && under(e);
+    hand(book);
+    near = hover && !sort ? book : null;
     draw();
   }
   canvas.addEventListener('pointerdown', (e) => {
@@ -390,23 +398,27 @@ export function shelf3d(stand, { select, wantCover, onReady }) {
       if (drag.book.item !== books[index]) select(drag.book.item);
       drag.yaw = clamp(dx / unit / 126, -Math.PI, Math.PI);
       drag.pitch = clamp(dy / unit / 240, -.84, .84);
-      stand.style.cursor = 'grabbing';
+      canvas.style.cursor = 'grabbing';
       draw();
-    } else if (!sort) {
-      if (focus) {
+    } else {
+      if (focus && !sort) {
         mouseX = clamp(((e.clientX - width / 2) / unit - focus.at.x) / (DEEP / 2), -1, 1);
         mouseY = clamp(((e.clientY - height / 2) / unit + focus.at.y) / (TALL / 2), -1, 1);
       }
-      point(under(e));
+      point(e);
     }
   });
   canvas.addEventListener('pointerleave', () => { if (!drag) point(null); });
-  canvas.addEventListener('lostpointercapture', () => { drag = null; draw(); });
+  canvas.addEventListener('lostpointercapture', () => {
+    if (!drag) return;
+    drag = null;
+    point(null);
+  });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return;
     const { book, moved } = drag;
     drag = null;
-    point(null);
+    point(e, false);
     if (moved) return;
     if (book || index !== -1) select(book && book.item !== books[index] ? book.item : null);
   });
@@ -426,7 +438,8 @@ export function shelf3d(stand, { select, wantCover, onReady }) {
       books = list;
       index = at;
       if (reorder || drag?.book?.item !== books[at]) drag = null;
-      point(null);
+      near = null;
+      draw();
       if (sort) {
         // A second press retraces the same paths from the current frame.
         const forward = sameOrder(books, sort.next);

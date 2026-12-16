@@ -84,14 +84,23 @@ try {
   await click('.wall-bar .pill:first-child');
   const spines = await rows();
   show('opens spine out', spines.length === 1 && await allSpines());
+  const cursor = () => run(`getComputedStyle(document.querySelector('#wall canvas')).cursor`);
+  const hover = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    return cursor();
+  };
+  const cursors = [await hover(...spines[0])];
   await press(...spines[0]);
   show('spine selection', await title() === 'Gödel, Escher, Bach');
   await redraw();
   const centre = await coverX();
+  cursors.push(await hover(centre, 256));
   for (const [type, x] of [['mousePressed', centre], ['mouseMoved', centre + 70], ['mouseReleased', centre + 70]]) {
     await send('Input.dispatchMouseEvent', { type, x, y: 256, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    if (type !== 'mousePressed') cursors.push(await cursor());
   }
   show('drag keeps book on shelf', await title() === 'Gödel, Escher, Bach');
+  show('cursor over spine, cover, drag, release and empty space', [...cursors, await hover(32, 256)]);
   await press(32, 256);
   show('blank space puts book back', await allSpines());
   const light = await matchesPanel();

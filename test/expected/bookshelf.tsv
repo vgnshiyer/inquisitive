@@ -3,6 +3,7 @@ library controls	["Library","Bookshelf","Collection","Author","Save picture"]
 opens spine out	true
 spine selection	true
 drag keeps book on shelf	true
+cursor over spine, cover, drag, release and empty space	["grab","grab","grabbing","grab","default"]
 blank space puts book back	true
 light and dark backgrounds	true
 arrow keys	true
