@@ -12,7 +12,7 @@ const DIP = 1.8;
 const SERIF = "'Fraunces Variable', Georgia, serif";
 const SANS = "'Schibsted Grotesk Variable', sans-serif";
 
-const thickness = (item) => Math.round(THREE.MathUtils.clamp(31 + 7 * Math.log2(item.pages / 8 || item.sections || 35), 52, 87));
+export const thickness = (item) => Math.round(THREE.MathUtils.clamp(31 + 7 * Math.log2(item.pages / 8 || item.sections || 35), 52, 87));
 
 // Most EPUBs have only a front cover. Choose bookcloth and a contrasting stamp from
 // the cover's hue. Give numbered volumes distinct bindings even with identical covers.
@@ -47,10 +47,7 @@ function design(item) {
   const seed = Array.from(item.title).reduce((n, letter) => (Math.imul(n, 31) + letter.codePointAt(0)) >>> 0, 0);
   const cloth = volume ? Math.max(0, volumeNumber(volume[1]) - 1) % cloths.length : clothFor(item.cover, seed % cloths.length);
   const [base, ink] = cloths[cloth];
-  const tint = new THREE.Color(base);
-  const ground = tint.multiplyScalar(0.41).lerp(new THREE.Color('#30292a'), 0.60);
-  const foil = new THREE.Color(ink).lerp(new THREE.Color('#ffdfae'), 0.68);
-  return { base, ink, foil: '#' + foil.getHexString(), ground: ground.convertLinearToSRGB(), name: volume ? name.slice(0, volume.index) : name, volume: volume?.[1], subtitle: rest.join(': '), style: seed % 3 };
+  return { base, ink, name: volume ? name.slice(0, volume.index) : name, volume: volume?.[1], subtitle: rest.join(': '), style: seed % 3 };
 }
 
 export const typeReady = Promise.all([SERIF, SANS].map((font) => document.fonts.load('500 18px ' + font))).catch(() => {});
@@ -63,14 +60,23 @@ function print(pen, text, x, y, width, font, ink, tracking = 0) {
   pen.fillText(text, x, y, width);
 }
 
+// The app icon's asterisk, centred in 1024 units. Canvas text can't select the
+// custom axes in opening.css, so use the outline from the bundled Fraunces
+// Latin full normal at wght 700, opsz 144, SOFT 100, WONK 0.
+const imprint = new Path2D(`
+  M20 26H-21Q-21 -36 -40 -93Q-60 -150 -86 -202Q-112 -255 -132 -304Q-152 -353 -152 -398Q-152 -512 0 -512Q71 -512 111 -482Q151 -453 151 -398Q151 -353 131 -304Q112 -255 86 -202Q60 -150 40 -93Q20 -36 20 26Z
+  M6 5 -6 47Q-61 27 -119 30Q-176 32 -231 42Q-287 52 -337 57Q-387 62 -428 48Q-528 12 -482 -140Q-460 -212 -421 -243Q-382 -275 -333 -257Q-292 -243 -255 -208Q-218 -173 -179 -131Q-139 -88 -94 -51Q-50 -14 6 5Z
+  M-16 13 16 39Q-18 89 -33 147Q-48 206 -57 265Q-65 324 -76 375Q-87 427 -112 464Q-174 558 -298 461Q-355 417 -371 369Q-388 320 -358 276Q-332 239 -289 212Q-246 185 -196 158Q-146 130 -98 96Q-51 63 -16 13Z
+  M-16 39 16 13Q51 63 99 97Q146 131 196 158Q246 185 289 212Q332 239 357 276Q421 368 298 462Q240 506 191 508Q143 510 111 464Q87 427 76 375Q64 324 57 265Q49 206 33 147Q17 89 -16 39Z
+  M-6 5Q49 -14 94 -51Q139 -88 178 -131Q218 -173 255 -208Q292 -243 333 -257Q434 -294 482 -140Q503 -69 490 -19Q477 31 427 48Q386 62 336 57Q286 52 231 42Q176 32 118 30Q61 28 6 47Z
+`);
+
 function stamp(pen, x, y, ink) {
   pen.save();
   pen.translate(x, y);
+  pen.scale(28 / 1024, 28 / 1024);
   pen.fillStyle = ink;
-  for (let n = 0; n < 5; n++) {
-    pen.rotate(2 * Math.PI / 5);
-    pen.fillRect(-2.25, -14, 4.5, 15);
-  }
+  pen.fill(imprint);
   pen.restore();
 }
 
@@ -144,15 +150,16 @@ function board(pen, item, style, front) {
 
 function jacket(item, style, thick, scale) {
   const canvas = document.createElement('canvas');
-  canvas.width = (2 * DEEP + thick) * scale;
-  canvas.height = TALL * scale;
+  const width = 2 * DEEP + thick;
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(TALL * scale);
   const pen = canvas.getContext('2d', { alpha: false });
-  pen.scale(scale, scale);
+  pen.scale(canvas.width / width, canvas.height / TALL);
   pen.imageSmoothingQuality = 'high';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.fillStyle = style.base;
-  pen.fillRect(0, 0, canvas.width, TALL);
+  pen.fillRect(0, 0, width, TALL);
   board(pen, item, style, false);
   spine(pen, item, style, thick);
   pen.translate(DEEP + thick, 0);
@@ -294,6 +301,22 @@ const pagesShader = `
     gl_FragColor = vec4(paper, 1.);
   }`;
 
+// Only a few cover files should be in flight at once, even on a wall of
+// hundreds. Let a book being inspected jump ahead of waiting thumbnails.
+const pending = [];
+let loading = 0;
+async function loadCover(paint, original) {
+  if (original) pending.unshift(() => paint(true));
+  else pending.push(() => paint(false));
+  if (loading >= 4) return;
+  loading++;
+  try {
+    while (pending.length) await pending.shift()();
+  } finally {
+    loading--;
+  }
+}
+
 export function bind(item, renderer, changed, scale) {
   const thick = thickness(item);
   const style = design(item);
@@ -315,7 +338,7 @@ export function bind(item, renderer, changed, scale) {
   let quality = 0;
   let upgraded = false;
   async function paint(original) {
-    if (!item.file || item.cover === 'none') return;
+    if (!live || !item.file || item.cover === 'none' || (!original && quality)) return;
     let image;
     try {
       image = await artwork(item, original);
@@ -353,11 +376,11 @@ export function bind(item, renderer, changed, scale) {
       image?.close();
     }
   }
-  if (item.cover) paint(false);
+  if (item.cover && item.cover !== 'none') loadCover(paint, false);
   return {
-    group, thick, style, exposure: uniforms.exposure,
+    group, thick, exposure: uniforms.exposure,
     upgrade() {
-      if (!upgraded) paint(true);
+      if (!upgraded) loadCover(paint, true);
       upgraded = true;
     },
     dispose() {

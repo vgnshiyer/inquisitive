@@ -1,10 +1,23 @@
 library inert	true
-arrow keys	true
+library controls	["Library","Bookshelf","Collection","Author","Save picture"]
+opens spine out	true
 spine selection	true
 drag keeps book on shelf	true
-buttons	true
+blank space puts book back	true
+light and dark backgrounds	true
+arrow keys	true
+no arrow buttons	true
 wrap	true
 order changes, selection stays	true
+escape puts book back	true
 back to library	true
-opens selected book	true
+enter selects first book	true
+enter puts book back	true
+caption is display only	true
+cover puts book back	true
+reading history unchanged	true
+one book in collection	true
+no books in collection	true
+ordinary reader returns to library	true
+drag from last row	true
 logs	"[]"

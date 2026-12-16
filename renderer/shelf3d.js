@@ -1,24 +1,46 @@
-// A single, continuous shelf. Only the books in and just beyond the window need a
-// binding. The canvas is idle once the last book and the lighting come to rest.
+// Fit the whole library into the window. Each row has room for one book to
+// turn without pushing a neighbour onto another shelf.
 import * as THREE from '../node_modules/three/build/three.module.js';
-import { bind, typeReady, DEEP, TALL } from './binding.js';
+import { bind, thickness, typeReady, DEEP, TALL } from './binding.js';
 
 const LENS = 3700;
 const OUT = 166;
-const GAP = 32;
-const SCREEN = 900;
+const GAP = 28;
+const APART = 136;
+const FACE = DEEP * LENS / (LENS - OUT);
+const COVER = TALL * LENS / (LENS - OUT);
 const { clamp, lerp } = THREE.MathUtils;
 
-const groundShader = `
-  varying vec2 st;
-  uniform vec3 tint;
-  void main() {
-    vec3 v = fract(gl_FragCoord.xyx * vec3(.1031, .103, .0973));
-    v += dot(v, v.yzx + 33.33);
-    float noise = fract((v.x + v.y) * v.z) - .5;
-    float falloff = 1.13 - .48 * distance(st, vec2(.39, .72));
-    gl_FragColor = vec4(tint * falloff + .041 * noise, 1.);
-  }`;
+// Break rows near equal shares of the total spine width. Try another row
+// only while the available height could still give us larger books.
+function shelves(books, width, height) {
+  const spans = books.map((item) => thickness(item) + GAP);
+  const total = spans.reduce((sum, span) => sum + span, 0);
+  const extra = FACE + GAP - spans.reduce((least, span) => Math.min(least, span));
+  let best;
+  for (let count = 1; count <= books.length; count++) {
+    const high = COVER + (count - 1) * (TALL + APART);
+    const scale = Math.min(height / 800, (height - 112) / high);
+    if (best && scale <= best.unit) break;
+    const rows = [];
+    let used = 0, start = 0, left = 0, widest = 0;
+    for (let i = 0; i < books.length; i++) {
+      const goal = total * (rows.length + 1) / count;
+      if (i > start && used + spans[i] / 2 > goal) {
+        rows.push(books.slice(start, i));
+        widest = Math.max(widest, used - left);
+        left = used;
+        start = i;
+      }
+      used += spans[i];
+    }
+    rows.push(books.slice(start));
+    widest = Math.max(widest, used - left);
+    const unit = Math.min(scale, (width - 112) / (widest + extra));
+    if (!best || unit > best.unit) best = { unit, rows, high };
+  }
+  return best;
+}
 
 // The soft shadow of each book on the wall. The projected width follows the
 // turning boards. Two penumbras keep the spines distinct on a continuous shelf.
@@ -28,9 +50,9 @@ const shadowShader = `
   uniform float blur;
   void main() {
     vec2 d = (abs(st - .5) * (size + 104.) - size * .5);
-    float fine = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
-    float shade = .29 * (1. - smoothstep(-blur, blur, fine))
-                + .14 * (1. - smoothstep(-38., 48., fine));
+    vec2 close = 1. - smoothstep(vec2(-blur), vec2(blur), d);
+    vec2 soft = 1. - smoothstep(vec2(-38.), vec2(43.), d);
+    float shade = .17 * close.x * close.y + .095 * soft.x * soft.y;
     gl_FragColor = vec4(.026, .017, .012, shade);
   }`;
 
@@ -44,42 +66,30 @@ function shadow(plane) {
   const mesh = new THREE.Mesh(plane, material);
   return {
     mesh,
-    set(x, width, lift) {
-      const scale = (LENS + DEEP + 100) / LENS;
-      const h = TALL + 18 * lift;
+    set(x, y, width, lift, lens) {
+      const scale = (lens + DEEP + 100) / lens;
+      const h = lerp(TALL, COVER, lift);
       uniforms.size.value.set(width, h);
-      uniforms.blur.value = 15 + 9 * lift;
-      mesh.position.set((x + 12 + 26 * lift) * scale, (-76 - 28 * lift) * scale, -DEEP - 100);
+      uniforms.blur.value = 14 + 12 * lift;
+      mesh.position.set((x + 7 + 4 * lift) * scale, (y - 9 - 5 * lift) * scale, -DEEP - 100);
       mesh.scale.set((width + 104) * scale, (h + 104) * scale, 1);
     },
   };
 }
 
-export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
+export function shelf3d(stand, { select, wantCover, onReady }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
   stand.append(canvas);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(2 * Math.atan(SCREEN / 2 / LENS) * 180 / Math.PI, 1, 100, LENS + 1000);
-  camera.position.z = LENS;
+  const camera = new THREE.PerspectiveCamera(45, 1, 100, LENS + 1000);
   const plane = new THREE.PlaneGeometry();
-  const tint = new THREE.Color();
-  const backdrop = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: tint } },
-    depthWrite: false,
-    vertexShader: 'varying vec2 st; void main(){st = uv; gl_Position = vec4(position.xy * 2., .9999, 1.);}',
-    fragmentShader: groundShader,
-  }));
-  backdrop.frustumCulled = false;
-  backdrop.renderOrder = -1;
-  scene.add(backdrop);
-
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const volumes = new Map();
-  let books = [], index = 0;
+  let books = [], index = -1;
   let frame = 0, then = 0, disposed = false;
-  let width, height, unit;
+  let width, height, unit, lens, layout;
   let focus, near = null, drag = null;
   let yaw = 0, pitch = 0;
   let mouseX = 0, mouseY = 0;
@@ -88,15 +98,21 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
     if (!disposed && !frame) frame = requestAnimationFrame(paint);
   };
 
+  // Use the same panel colour for the on-screen shelf and the saved picture.
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
+  function paper() {
+    renderer.setClearColor(getComputedStyle(stand.parentElement).backgroundColor);
+    draw();
+  }
+  scheme.addEventListener('change', paper);
+  paper();
+
   function size() {
     width = stand.clientWidth;
     height = stand.clientHeight;
-    unit = Math.min(height / SCREEN, width / 950);
-    if (!unit) return;
+    layout = null;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(width, height, false);
-    camera.fov = 2 * Math.atan(height / unit / 2 / LENS) * 180 / Math.PI;
-    camera.setViewOffset(width, height, 0, -height * .014, width, height);
     if (ready) arrange(true);
   }
   const observer = new ResizeObserver(size);
@@ -119,64 +135,66 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
     book.binding = bind(book.item, renderer, draw, scale);
     scene.add(book.binding.group);
   }
-  function feature(book) {
-    book.binding.upgrade();
-    stand.parentElement.style.setProperty('--foil', book.binding.style.foil);
-  }
 
   function arrange(snap = false) {
-    if (!unit || !books.length) return;
-    const count = books.length;
-    const wanted = new Set();
-    const middle = DEEP / 2 * LENS / (LENS - OUT);
-    const since = performance.now();
-    function put(offset, edge) {
-      const side = Math.sign(offset);
-      const item = books[(index + count + offset) % count];
-      wanted.add(item);
-      let book = volumes.get(item);
-      if (!book) {
-        book = { item, shadow: shadow(plane), hover: 0 };
-        // Lower resolution for the outer, nearly edge-on boards of a long row.
-        dress(book, count > 9 && Math.abs(offset) > 2 ? 1 : 2);
-        scene.add(book.shadow.mesh);
-        volumes.set(item, book);
-        if (item.cover === undefined) wantCover(item);
-      }
-      if (!side && book.scale === 1) dress(book, 2);
-      const { thick } = book.binding;
-      const x = side * (edge + GAP + thick / 2);
-      const target = { x, turn: side ? 0 : 1 };
-      if (!book.at || (side && book.offset * side < 0 && Math.abs(book.offset - offset) > count / 2)) {
-        // The book passing round the end enters from the outside, never through the center.
-        book.at = { x: x + side * 112, turn: target.turn };
-        book.hover = 0;
-      }
-      if (snap || reduced.matches) book.at = { ...target };
-      book.offset = offset;
-      book.start = { ...book.at };
-      book.to = target;
-      book.since = since;
-      if (!side) {
-        focus = book;
-        feature(book);
-      }
-      return edge + GAP + thick;
-    }
-    put(0, 0);
-    for (const side of [-1, 1]) {
-      const limit = side < 0 ? Math.floor((count - 1) / 2) : Math.floor(count / 2);
-      let edge = middle;
-      for (let n = 1; n <= limit && edge < width / (2 * unit) + 112; n++) edge = put(n * side, edge);
-    }
+    if (!books.length || width <= 112 || height <= 112) return;
+    layout ??= shelves(books, width, height);
+    const { rows, high } = layout;
+    unit = layout.unit;
+    // A longer lens for a larger library keeps the outer spines legible.
+    lens = Math.max(LENS, width / unit * 2);
+    camera.position.z = lens;
+    camera.far = lens + 1000;
+    camera.fov = 2 * Math.atan(height / unit / 2 / lens) * 180 / Math.PI;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+
+    const wanted = new Set(books);
     for (const item of volumes.keys()) if (!wanted.has(item)) remove(item);
-    if (snap) tint.copy(focus.binding.style.ground);
+    // Bound the total jacket texture area as the number of spines increases.
+    const scale = Math.min(2, Math.sqrt(40 / books.length));
+    const since = performance.now();
+    const selected = books[index];
+    focus = null;
+    // The cover showing beside each spine takes the gap on its right.
+    // A face-out book has half of that space on either side instead.
+    const space = (item) => item === selected ? FACE : thickness(item);
+    for (const [r, row] of rows.entries()) {
+      const y = ((rows.length - 1) / 2 - r) * (TALL + APART);
+      const extent = row.reduce((sum, item) => sum + space(item) + GAP, 0);
+      let left = -extent / 2;
+      for (const item of row) {
+        let book = volumes.get(item);
+        if (!book) {
+          book = { item, shadow: shadow(plane), hover: 0 };
+          scene.add(book.shadow.mesh);
+          volumes.set(item, book);
+          if (item.cover === undefined) wantCover(item);
+        }
+        if (book.scale !== scale) dress(book, scale);
+        const x = left + (item === selected ? FACE + GAP : thickness(item)) / 2;
+        const target = { x, y, turn: item === selected ? 1 : 0 };
+        if (!book.at || snap || reduced.matches) book.at = { ...target };
+        book.start = { ...book.at };
+        book.to = target;
+        book.since = since;
+        if (item === selected) {
+          focus = book;
+          book.binding.upgrade();
+          // At very small sizes the label would cover the next row.
+          const below = APART * unit >= 64 ? COVER / 2 - y : high / 2;
+          stand.style.setProperty('--caption-left', width / 2 + x * unit + 'px');
+          stand.style.setProperty('--caption-top', height / 2 + below * unit + Math.min(22, 36 * unit) + 'px');
+        }
+        left += space(item) + GAP;
+      }
+    }
     draw();
   }
 
   function paint(now) {
     frame = 0;
-    if (!focus || !unit) return;
+    if (!volumes.size || !unit) return;
     const dt = then ? Math.min(70, now - then) : 16;
     let moving = false;
     const damp = (a, b, time, eps = .0005) => {
@@ -184,9 +202,9 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
       moving = true;
       return lerp(a, b, 1 - Math.exp(-dt / time));
     };
-    for (const c of ['r', 'g', 'b']) tint[c] = damp(tint[c], focus.binding.style.ground[c], 175);
-    const held = drag?.turning && drag.moved;
-    const over = !reduced.matches && near === focus;
+    const held = drag?.book && drag.book === focus && drag.moved;
+    stand.classList.toggle('turning', Boolean(held) || Math.abs(pitch) > .14);
+    const over = focus && !reduced.matches && near === focus;
     yaw = damp(yaw, held ? drag.yaw : over ? mouseX * .16 : 0, held ? 28 : 100);
     pitch = damp(pitch, held ? drag.pitch : over ? -mouseY * .11 : 0, held ? 28 : 100);
     for (const book of volumes.values()) {
@@ -195,20 +213,23 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
       const t = reduced.matches ? 1 : clamp((now - book.since) / 640, 0, 1);
       const ease = 1 - (1 - t) ** 3 * (1 + 3 * t);
       at.x = lerp(start.x, to.x, ease);
+      at.y = lerp(start.y, to.y, ease);
       at.turn = lerp(start.turn, to.turn, ease);
-      if (t < 1 && (start.x !== to.x || start.turn !== to.turn)) moving = true;
+      if (t < 1 && (start.x !== to.x || start.y !== to.y || start.turn !== to.turn)) moving = true;
       book.hover = damp(book.hover, near === book && focus !== book && !reduced.matches ? 1 : 0, 95);
-      // Pull clear of the surrounding spines as the book turns. Its pivot is
-      // the center of the page block. Both faces return to the same plane.
-      const { x, turn } = at;
-      const swivel = focus === book ? yaw : 0;
-      const angle = -turn * Math.PI / 2 + swivel;
-      const z = lerp(-DEEP / 2, OUT - thick / 2, turn) + 125 * Math.sin(turn * Math.PI) + 123 * book.hover;
-      group.position.set(x, 0, z);
+      const { x, y, turn } = at;
+      // Give every spine a sliver of its own front cover. Anchor the spine
+      // to its slot, including when it is well off the camera's axis.
+      const lean = -Math.atan2(x, lens) - .09;
+      const angle = lerp(lean, -Math.PI / 2, turn) + (focus === book ? yaw : 0);
+      const lift = OUT * turn + 125 * Math.sin(turn * Math.PI) + 123 * book.hover;
+      const z = lift - lerp(DEEP / 2 * Math.cos(lean), thick / 2, turn);
+      const shrink = 1 - lift / lens;
+      group.position.set(x * shrink - Math.sin(lean) * DEEP / 2 * (1 - turn), y * shrink, z);
       group.rotation.set(focus === book ? pitch : 0, angle, 0, 'XYZ');
       exposure.value = .62 + .38 * Math.max(turn, book.hover);
       const projected = Math.abs(Math.cos(angle)) * thick + Math.abs(Math.sin(angle)) * DEEP;
-      shadow.set(x, projected + 22 * (1 - turn), turn + .4 * book.hover);
+      shadow.set(x, y, lerp(thick + 14, projected / shrink, turn), turn + .4 * book.hover, lens);
     }
     renderer.render(scene, camera);
     if (!painted) {
@@ -233,26 +254,30 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
     draw();
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button || drag || !focus) return;
+    if (e.button || drag || !painted) return;
     const book = under(e);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, book, turning: book === focus, moved: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, book, moved: false };
     canvas.setPointerCapture(e.pointerId);
     stand.focus({ preventScroll: true });
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!focus || !unit) return;
+    if (!painted || !unit) return;
     if (drag) {
       if (drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
       drag.moved = true;
+      if (!drag.book) return;
+      if (drag.book !== focus) select(drag.book.item);
       drag.yaw = clamp(dx / unit / 126, -Math.PI, Math.PI);
       drag.pitch = clamp(dy / unit / 240, -.84, .84);
       stand.style.cursor = 'grabbing';
       draw();
     } else {
-      mouseX = clamp((e.clientX - width / 2) / unit / (DEEP / 2), -1, 1);
-      mouseY = clamp((e.clientY - height * .514) / unit / (TALL / 2), -1, 1);
+      if (focus) {
+        mouseX = clamp(((e.clientX - width / 2) / unit - focus.at.x) / (DEEP / 2), -1, 1);
+        mouseY = clamp(((e.clientY - height / 2) / unit + focus.at.y) / (TALL / 2), -1, 1);
+      }
       point(under(e));
     }
   });
@@ -260,29 +285,11 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
   canvas.addEventListener('lostpointercapture', () => { drag = null; draw(); });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return;
-    const { x, book, turning, moved } = drag;
+    const { book, moved } = drag;
     drag = null;
     point(null);
-    if (moved) {
-      if (!turning && Math.abs(e.clientX - x) > 36) step(Math.sign(x - e.clientX));
-    } else if (book === focus) take();
-    else if (book && books.includes(book.item)) select(book.item);
-  });
-
-  let wheel = 0, last = 0, stepped = 0;
-  stand.addEventListener('wheel', (e) => {
-    if (drag || !focus || e.ctrlKey || books.length === 1) return;
-    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (e.timeStamp - last > 135 || Math.sign(delta) !== Math.sign(wheel)) wheel = 0;
-    last = e.timeStamp;
-    if (Math.abs(wheel) >= 44 && Math.abs(delta) < 48) return;
-    if (Math.abs(wheel) >= 44 && e.timeStamp - stepped < 370) return;
-    if (Math.abs(wheel) >= 44) wheel = 0;
-    wheel += delta * (e.deltaMode ? 18 : 1);
-    if (Math.abs(wheel) >= 44) {
-      stepped = last;
-      step(Math.sign(wheel));
-    }
+    if (moved) return;
+    if (book || focus) select(book && book !== focus ? book.item : null);
   });
 
   typeReady.then(() => {
@@ -293,9 +300,10 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
   canvas.addEventListener('webglcontextrestored', draw);
   return {
     show(list, at) {
+      if (list !== books) layout = null;
       books = list;
       index = at;
-      drag = null;
+      if (drag?.book?.item !== books[at]) drag = null;
       point(null);
       if (ready) arrange();
     },
@@ -303,7 +311,7 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
       const book = volumes.get(item);
       if (!book) return;
       dress(book, book.scale);
-      if (book === focus) feature(book);
+      if (book === focus) book.binding.upgrade();
       draw();
     },
     save() {
@@ -323,7 +331,7 @@ export function shelf3d(stand, { select, step, take, wantCover, onReady }) {
       cancelAnimationFrame(frame);
       for (const item of volumes.keys()) remove(item);
       plane.dispose();
-      backdrop.material.dispose();
+      scheme.removeEventListener('change', paper);
       renderer.dispose();
     },
   };

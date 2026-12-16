@@ -1,9 +1,14 @@
-// The sample books have no cover files. They should still be drawn, browsable and readable.
+// The sample books have no cover files. Inspecting them should never start a reading session.
 import { png, start } from './helpers/base.mjs';
 
 const { run, send, on, wait, tab, stop, logs } = await start(import.meta.dirname + '/..', import.meta.dirname + '/out/bookshelf');
 const show = (what, value) => console.log(what + '\t' + JSON.stringify(value));
-const title = () => run(`document.querySelector('#wall .wall-title')?.textContent.trim()`);
+const title = () => run(`document.querySelector('#wall .wall-caption:not([hidden]) .wall-title')?.textContent.trim()`);
+const allSpines = () => run(`document.querySelector('#wall .wall-caption')?.getClientRects().length === 0`);
+const readingHistory = () => run('JSON.stringify(items.map(({ id, opened, progress }) => [id, opened, progress]))');
+const coverX = () => run(`(() => { const box = document.querySelector('.wall-caption').getBoundingClientRect(); return box.left + box.width / 2; })()`);
+const redraw = () => run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+const scheme = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value }] });
 async function until(condition, what) {
   for (let i = 0; i < 100; i++) {
     if (await condition()) return;
@@ -22,21 +27,44 @@ async function key(key) {
   for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 });
 }
 
-// Look for contrast in the middle of the scene, away from the UI. Checking the rendered
-// pixels catches a blank WebGL canvas without depending on exact colours or antialiasing.
-async function painted() {
-  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 250, y: 210, width: 500, height: 180, scale: 1 } });
+// Find each row's first dark spine on the light panel, clear of the controls. This also
+// catches a blank WebGL canvas without depending on exact colours or antialiasing.
+async function rows() {
+  await redraw();
+  const top = 48;
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: top, width: 1000, height: 460, scale: 1 } });
   const { width, height, at } = png(Buffer.from(data, 'base64'));
-  const light = (x, y) => at(x, y).reduce((a, b) => a + b);
-  for (let y = 0; y < height; y += 5)
-    for (let x = 0; x < width - 4; x += 4)
-      if (Math.abs(light(x, y) - light(x + 4, y)) > 150) return true;
-  return false;
+  const found = [];
+  let row;
+  for (let y = 0; y < height; y += 3) {
+    let x = 0;
+    while (x < width && at(x, y).every((channel) => channel > 135)) x += 2;
+    if (x >= width) {
+      row = null;
+      continue;
+    }
+    if (!row) {
+      row = { x, start: y };
+      found.push(row);
+    }
+    row.x = Math.min(row.x, x);
+    row.end = y;
+  }
+  if (!found.length) throw new Error('No book spines rendered');
+  return found.map(({ x, start, end }) => [x + 6, top + (start + end) / 2]);
+}
+
+// Check the actual background behind the books against the library panel beneath it.
+async function matchesPanel() {
+  await redraw();
+  const panel = await run(`getComputedStyle(document.querySelector('#library .shelf')).backgroundColor.match(/[0-9]+/g).map(Number)`);
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 24, y: 100, width: 8, height: 8, scale: 1 } });
+  return png(Buffer.from(data, 'base64')).at(4, 4).every((channel, i) => Math.abs(channel - panel[i]) < 3);
 }
 
 async function openShelf() {
   await click('.wall-open');
-  await until(() => run(`document.querySelector('#wall .wall-title')?.textContent && !!document.querySelector('#wall .wall-stand canvas')`), 'the bookshelf');
+  await until(() => run(`!!document.querySelector('#wall .wall-stand canvas') && !!document.querySelector('.wall-keep:enabled')`), 'the bookshelf');
 }
 
 try {
@@ -46,12 +74,29 @@ try {
   });
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 600, deviceScaleFactor: 1, mobile: false });
-  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await scheme('light');
   await until(() => run(`document.readyState === 'complete' && !!document.querySelector('[data-tab="library"]')`), 'the app');
   await tab('library');
+  const before = await readingHistory();
   await openShelf();
-  await until(painted, 'the sample covers to be drawn');
   show('library inert', await run(`document.querySelector('.wall-open').focus(); !!document.activeElement.closest('#wall')`));
+  show('library controls', await run(`['#wall #crumbs .step', '#wall #crumbs .here', '.wall-bar .seg .pill:first-child', '.wall-bar .seg .pill:last-child', '.wall-keep'].map(selector => document.querySelector(selector)?.textContent.trim())`));
+  await click('.wall-bar .pill:first-child');
+  const spines = await rows();
+  show('opens spine out', spines.length === 1 && await allSpines());
+  await press(...spines[0]);
+  show('spine selection', await title() === 'Gödel, Escher, Bach');
+  await redraw();
+  const centre = await coverX();
+  for (const [type, x] of [['mousePressed', centre], ['mouseMoved', centre + 70], ['mouseReleased', centre + 70]]) {
+    await send('Input.dispatchMouseEvent', { type, x, y: 256, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  }
+  show('drag keeps book on shelf', await title() === 'Gödel, Escher, Bach');
+  await press(32, 256);
+  show('blank space puts book back', await allSpines());
+  const light = await matchesPanel();
+  await scheme('dark');
+  show('light and dark backgrounds', light && await matchesPanel());
 
   await key('Home');
   const first = await title();
@@ -59,22 +104,7 @@ try {
   const second = await title();
   await key('ArrowLeft');
   show('arrow keys', first !== second && await title() === first);
-  // At 1000 by 600 the first spine on the right sits 175px from the center.
-  // A drag over the featured cover should turn it without beginning to read.
-  const redraw = () => run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
-  await redraw();
-  await press(675, 300);
-  show('spine selection', await title() === second);
-  await redraw();
-  for (const [type, x] of [['mousePressed', 500], ['mouseMoved', 570], ['mouseReleased', 570]]) {
-    await send('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
-  }
-  show('drag keeps book on shelf', await title() === second);
-  await key('Home');
-  await click('.wall-next');
-  const next = await title();
-  await click('.wall-prev');
-  show('buttons', next === second && await title() === first);
+  show('no arrow buttons', await run(`!document.querySelector('.wall-prev, .wall-next')`));
   await key('End');
   const last = await title();
   await key('ArrowRight');
@@ -82,18 +112,64 @@ try {
 
   // The second book has a different position in the other order.
   await key('ArrowRight');
-  await click('.wall-order');
-  const kept = await title() === second;
+  await click('.wall-bar .pill:last-child');
+  const kept = await title() === second && await run(`document.querySelector('.wall-bar .pill[aria-pressed="true"]').textContent === 'Author'`);
   await key('Home');
   await key('ArrowRight');
   show('order changes, selection stays', kept && await title() !== second);
-  await click('.wall-order');
+  await click('.wall-bar .pill:first-child');
+  await key('Escape');
+  show('escape puts book back', await allSpines());
   await key('Escape');
   show('back to library', await run(`!document.querySelector('#wall') && !document.querySelector('#library').inert && document.activeElement.matches('.wall-open')`));
   await openShelf();
-  const selected = await title();
-  await click('.wall-open-book');
-  show('opens selected book', await run(`!document.querySelector('#wall') && document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .here').textContent`) === selected);
+  await key('Enter');
+  show('enter selects first book', await title() === first);
+  await key('Enter');
+  show('enter puts book back', await allSpines());
+
+  // Inspecting a book and its caption leaves both the reader and reading history alone.
+  await key('End');
+  await redraw();
+  await click('.wall-title');
+  show('caption is display only', await title() === last && await run(`!document.querySelector('#wall .wall-open-book, .wall-caption:is(button, a), .wall-caption :is(button, a)')`));
+  await press(await coverX(), 256);
+  await redraw();
+  show('cover puts book back', await allSpines() && await run(`!open && document.body.dataset.screen === 'library'`));
+  show('reading history unchanged', await readingHistory() === before);
+  await key('Escape');
+
+  await run(`choose('collections', 'math')`);
+  await openShelf();
+  const single = await allSpines();
+  await key('Enter');
+  show('one book in collection', single && await title() === 'Gödel, Escher, Bach' && await run(`![...document.querySelectorAll('.wall-bar .seg')].some(el => el.offsetWidth)`));
+  await key('Escape');
+  await run(`document.querySelector('#wall #crumbs .step').focus()`);
+  await click('#wall #crumbs .step');
+  await run(`choose('collections', 'computing')`);
+  show('no books in collection', await run(`!document.querySelector('#wall') && document.querySelector('.wall-open').hidden`));
+  await tab('library');
+  await click('#shelf-body .card');
+  const direct = await run(`document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .step').textContent === 'Library'`);
+  await key('Escape');
+  await redraw();
+  show('ordinary reader returns to library', direct && await run(`document.body.dataset.screen === 'library' && !document.querySelector('#wall')`));
+
+  // With more than one row the last row should be reachable without scrolling.
+  await scheme('light');
+  await run(`items = Array.from({ length: 36 }, (_, i) => ({ ...SAMPLE[0], id: 'book' + i, title: 'Book ' + (i + 1), cover: '#205448' })); drawShelf()`);
+  await openShelf();
+  const many = await rows();
+  const [x, y] = many.at(-1);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 40, y, button: 'left', buttons: 1 });
+  await redraw();
+  const inspecting = await run(`!!document.querySelector('.wall-stand.turning')`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + 40, y, button: 'left', clickCount: 1 });
+  await redraw();
+  const picked = await title();
+  show('drag from last row', inspecting && many.length > 1 && /^Book [0-9]+$/.test(picked) && picked !== 'Book 1');
   show('logs', JSON.stringify(logs));
 } finally {
   stop();

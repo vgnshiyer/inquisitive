@@ -386,13 +386,16 @@ body[data-screen='reading'] #rail-toggle {
 /* While reading, and on the sheet of highlights, the bar lies over the top of the page and
    keeps out of sight until the pointer comes up to it (app.js marks the body), or the
    keyboard reaches one of its buttons. */
-body:is([data-screen='reading'], [data-view='highlights']) #top {
+body:is([data-screen='reading'], [data-view='highlights']) #top,
+#wall #top {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
 body:is([data-screen='reading'], [data-view='highlights'])[data-bar='shown'] #top,
-body:is([data-screen='reading'], [data-view='highlights']) #top:focus-within {
+body:is([data-screen='reading'], [data-view='highlights']) #top:focus-within,
+body[data-bar='shown'] #wall #top,
+#wall #top:focus-within {
   opacity: 1;
 }
 
@@ -1694,6 +1697,8 @@ body[data-view='home'] #shelf-head {
 .tool:focus-visible,
 .pill:focus-visible,
 .sort:focus-visible,
+.wall-open:focus-visible,
+.wall-keep:focus-visible,
 .band-bin:focus-visible,
 .band-dot:focus-visible,
 .swatch:focus-visible,
@@ -1852,7 +1857,8 @@ body[data-view='home'] #shelf-head {
 }
 
 /* In a collection, how far you are is drawn in the collection's colour; in none, in the ink. */
-.card:not([data-hue='7']) .ring-done {
+.card:not([data-hue='7']) .ring-done,
+.wall-caption:not([data-hue='7']) .ring-done {
   stroke: var(--hue);
 }
 
@@ -1933,14 +1939,6 @@ body[data-view='collections'] .card-shelf {
   .shelf-tools:has(.wall-open:not([hidden])) .sort { padding: 0 8px; }
 }
 
-@font-face {
-  font-family: 'Fraunces Logo';
-  src: url('../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: italic;
-  font-display: swap;
-}
-
 #wall {
   width: 100%;
   height: 100%;
@@ -1950,125 +1948,111 @@ body[data-view='collections'] .card-shelf {
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: #282824;
-  color: var(--foil, #f6e6bf);
-  font: 415 clamp(12px, 1.36vh, 17px) / 1.2 var(--font-mono);
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
-  transition: color 0.55s ease;
-  animation: wall-arrive 0.32s ease both;
+  background: var(--panel);
+  --paper: var(--panel);
+  color: var(--ink);
+  animation: wall-in 0.2s ease;
 }
 
-@keyframes wall-arrive {
+@keyframes wall-in {
   from { opacity: 0; }
 }
 
-#wall button {
-  border: 0;
-  padding: 0;
-  text-transform: inherit;
-  background: none;
-  -webkit-app-region: no-drag;
+@media (prefers-reduced-motion: reduce) {
+  #wall { animation: none; }
 }
 
-#wall button:focus-visible, .wall-open:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.wall-stand { position: absolute; inset: 0; touch-action: none; outline: none; }
-.wall-stand canvas { display: block; width: 100%; height: 100%; }
-.wall-stand:focus-visible ~ .wall-number { text-decoration: underline; text-underline-offset: 0.35em; }
+#wall #top {
+  height: 44px;
+}
 
-.wall-head, .wall-foot {
+#wall :is(#rail-toggle, #library-tools) {
+  display: none;
+}
+
+/* The picture is centred in the space above the controls. Its caption stays
+   just below the cover, even in a tall window. */
+.wall-stand {
+  position: absolute;
+  inset: 0 0 88px;
+  touch-action: none;
+  outline: none;
+}
+
+.wall-stand canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wall-caption:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
-  left: 1.45vw;
-  right: 1.45vw;
-  gap: 1.2em;
+  gap: 10px;
+  padding: 6px 10px;
+  top: var(--caption-top);
+  left: clamp(180px, var(--caption-left), 100% - 180px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: clamp(320px, min(var(--caption-left), 100% - var(--caption-left)) * 2 - 40px, 480px);
   white-space: nowrap;
 }
 
-.wall-head {
-  top: 0;
-  height: max(40px, 5.5vh);
-  border-bottom: 1px solid color-mix(in srgb, currentColor 64%, transparent);
-  -webkit-app-region: drag;
-}
-
-.wall-foot { bottom: 0; height: max(42px, 6.5vh); }
-.wall-head button, .wall-foot button { display: flex; align-items: center; gap: 0.55em; min-height: 30px; }
-.wall-foot button[hidden] { display: none; }
-.wall-head button:hover, .wall-foot button:hover { text-decoration: underline; text-underline-offset: 0.32em; }
-.wall-slash { opacity: 0.5; }
-.wall-heading { margin-right: auto; }
-.wall-order::after, .wall-back::before, .wall-keep::after, .wall-open-book::after, .wall-prev::after, .wall-next::after {
-  content: '';
-  background: currentColor;
-  width: 1.35em;
-  height: 1.35em;
-  mask: url(icons/arrow-right-linear.svg) center / contain no-repeat;
-}
-
-.wall-order::after { mask-image: url(icons/move-vertical-linear.svg); }
-.wall-back::before, .wall-prev::after { transform: rotate(180deg); }
-.wall-keep::after { mask-image: url(icons/download-minimalistic-linear.svg); }
-.wall-open-book::after { mask-image: url(icons/arrow-right-up-linear.svg); }
-.wall-next::after, .wall-prev::after { width: 2.2em; height: 1.9em; }
-.wall-next:hover, .wall-prev:hover { opacity: 0.65; }
-.wall-open-book::before, .wall-keep::before {
-  content: '';
-  height: 1.2em;
-  border-left: 1px dotted currentColor;
-  margin-right: 0.7em;
-  opacity: 0.7;
-}
-
-.wall-number { position: absolute; top: max(48px, 6.6vh); left: 1.45vw; }
-.wall-author { overflow: hidden; text-overflow: ellipsis; }
-.wall-author:empty { display: none; }
-.wall-progress { margin-right: auto; }
-.wall-author:not(:empty) + .wall-progress::before { content: '·'; margin-right: 1.2em; }
-
-/* The three titles move on the same axis as the books. Keep the selected one centered
-   even when the titles on either side are quite different lengths. */
-.wall-titles {
-  position: absolute;
-  top: 13%;
-  left: 0;
-  right: 0;
-  transform: translateY(-50%);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.63em;
-  white-space: nowrap;
-  text-transform: none;
-  font: 340 min(6.25vh, 4.35vw) / 1.08 'Fraunces Logo', var(--font-title);
-  letter-spacing: -0.012em;
-  word-spacing: 0.055em;
-  overflow: clip;
-  padding: 0.06em 0;
-  font-variation-settings: 'opsz' 140, 'SOFT' 10, 'WONK' 0;
-  mask-image: linear-gradient(to right, transparent, black 15% 85%, transparent);
+/* A tilted corner can reach below the cover during inspection. */
+.wall-stand.turning .wall-caption {
+  visibility: hidden;
 }
 
 .wall-title {
-  grid-column: 2;
-  margin: 0;
-  max-width: 73vw;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: inherit;
-  font-size: clamp(0.55em, calc(149vw / var(--letters)), 1em);
-  line-height: 1.2;
-  letter-spacing: -0.009em;
+  font-weight: 500;
 }
 
-.wall-titles button { font-style: italic; font-size: 0.94em; width: max-content; opacity: 0.62; transition: opacity 0.2s; }
-.wall-titles button:hover { opacity: 1; }
-.wall-before { justify-self: end; }
-.wall-after { justify-self: start; }
+/* Under the shelves: the order the books stand in, and the picture to keep. */
+.wall-bar {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
 
-@media (prefers-reduced-motion: reduce) {
-  #wall, .wall-titles button { transition: none; animation: none; }
+#wall .wall-bar > .seg {
+  margin: 0;
+}
+
+.wall-bar > .seg button {
+  flex: none;
+  width: 92px;
+}
+
+/* (as the sort button is, beside a page's name) */
+.wall-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink);
+  transition: background-color 0.12s ease;
+}
+
+.wall-keep:hover {
+  background: var(--press);
+}
+
+.wall-keep .icon {
+  width: 16px;
+  height: 16px;
+  background: var(--soft);
+  mask-image: url(icons/download-minimalistic-linear.svg);
 }
 
 /* ---------- a grid of cards ---------- */
