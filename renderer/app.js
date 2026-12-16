@@ -60,7 +60,7 @@ const SORTS = [
 const sortOf = (id) => SORTS.flatMap(([, orders]) => orders).find(([key]) => key === id);
 
 const RECENT = 4; // how many lines a list under Home's tiles shows at the least (it shows as many as fit the window)
-const MORE = 3; // how many started items Home shows after the one to carry on with
+const MORE = 3; // how many started books stand on Home beside the one to carry on with
 const STALE = 30; // days unopened after which a started item leaves Home (it stays in Library)
 const NEAR = 0.8; // how far through a thing is close to finishing
 
@@ -326,7 +326,7 @@ const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: '
 const LAYS = [['list', 'List'], ['grid', 'Grid']];
 let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
 let wall = null; // The full-window bookshelf, while open.
-let featureScene = null; // The single book on Home, while visible.
+let featureScene = null; // The book on Home, and those beside it, while visible.
 let featureAvailable = true;
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
@@ -1256,15 +1256,17 @@ function listHead() {
 }
 
 /** What to carry on with: the started item you had open last (one left unopened for a month
-    is not it), and a few more: the ones you had open after it come first, the latest first,
-    and if there is room left, what is close to finishing, the furthest first, however long
-    ago it was opened. */
+    is not it). While that is a book, a few more books go with it: the ones you had open
+    before it come first, the latest first, and if there is room left, what is close to
+    finishing, the furthest first, however long ago it was opened. */
 function going() {
   const started = items.filter((item) => item.progress > 0 && item.progress < 1).sort((a, b) => when(b.opened) - when(a.opened));
   const [lead] = started.filter((item) => daysSince(when(item.opened)) <= STALE);
-  const late = started.filter((item) => item !== lead && daysSince(when(item.opened)) <= STALE);
-  const near = started.filter((item) => item !== lead && !late.includes(item) && item.progress >= NEAR).sort((a, b) => b.progress - a.progress);
-  return { lead, also: [...late, ...near].slice(0, MORE) };
+  if (lead?.kind !== 'book') return { lead, more: [] };
+  const books = started.filter((item) => item !== lead && item.kind === 'book');
+  const late = books.filter((item) => daysSince(when(item.opened)) <= STALE);
+  const near = books.filter((item) => !late.includes(item) && item.progress >= NEAR).sort((a, b) => b.progress - a.progress);
+  return { lead, more: [...late, ...near].slice(0, MORE) };
 }
 
 /** What a page shows while there is nothing for it to show: a quotation, set large under an
@@ -1297,25 +1299,55 @@ function leadTile(item, featured = false) {
   return made;
 }
 
-function featureTile(item) {
+/** Home's largest tile while the last thing read is a book: that book stands raised, with
+    the other books being read (`more`) beside it. A press on one of those brings it up in
+    the raised one's place, and the tile's words and ground become its own; a press on the
+    raised book, or on the words, resumes it. */
+function featureTile(lead, more) {
   const made = el('section', 'tile wide tall feature');
   const stand = el('div', 'feature-stand');
+  const books = [lead, ...more];
+  let up = lead;
+  let said = leadTile(lead, true);
+  const name = () => stand.setAttribute('aria-label', 'Inspect ' + up.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
   stand.tabIndex = 0;
   stand.setAttribute('role', 'group');
-  stand.setAttribute('aria-label', 'Inspect ' + item.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
   stand.setAttribute('aria-busy', 'true');
-  made.append(leadTile(item, true), stand, wallButton('View bookshelf'));
-  showFeature(stand, item);
+  name();
+  made.append(said, stand, wallButton('View bookshelf'));
+  showFeature(stand, books, {
+    openSelected: () => read(up),
+    select(item) {
+      if (item === up || !books.includes(item)) return;
+      up = item;
+      name();
+      featureScene?.show(books, books.indexOf(item));
+      // The words of the book that came up take the place of the last one's.
+      const last = said;
+      said = leadTile(item, true);
+      last.after(said);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return last.remove();
+      // The last title goes before the next one comes, so the two are never read through each
+      // other, and the next ground comes in over the last one, which leaves once it is covered.
+      const words = (card) => card.querySelectorAll(':scope > .lead-title, :scope > .lead-foot');
+      last.inert = true;
+      for (const part of words(last)) part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'forwards' });
+      for (const part of words(said)) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 110, easing: 'ease-out', fill: 'backwards' });
+      said.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+      last.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 200, easing: 'ease', fill: 'forwards' }).finished.then(() => last.remove(), () => last.remove());
+    },
+  });
   return made;
 }
 
-async function showFeature(stand, item) {
+async function showFeature(stand, books, does) {
   try {
     const { shelf3d } = await import('./shelf3d.js');
     if (!stand.isConnected || open) return;
     featureScene = shelf3d(stand, {
-      featured: item, wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
+      ...does, featured: books[0], wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
     });
+    if (books.length > 1) featureScene.show(books, 0);
   } catch (error) {
     if (!stand.isConnected || open) return;
     console.warn('Falling back to the reading tile', error);
@@ -1327,76 +1359,6 @@ async function showFeature(stand, item) {
 function clearFeature() {
   featureScene?.dispose();
   featureScene = null;
-}
-
-/** What else you are reading, on Home: a row of cards, each its item's cover on a ground
-    made of that cover, as Home's largest tile is, with its title, who wrote it, and the
-    ring showing how far you are. (One with no cover stands on the tile's own dark.) */
-function alsoTile(list, size = '') {
-  const made = el('section', ('tile also ' + size).trim());
-  const row = el('div', 'also-row');
-  row.append(...list.map(alsoCard));
-  made.append(el('span', 'tile-label', 'Also reading'), row);
-  return made;
-}
-
-function alsoCard(item) {
-  const made = el('button', 'card also-card');
-  made.type = 'button';
-  made.dataset.hue = hueOf(item);
-  const said = el('span', 'also-said');
-  const foot = el('span', 'also-foot');
-  foot.append(placed(item)); // (what kind of thing it is, its cover's shape says)
-  said.append(el('span', 'also-title', item.title), el('span', 'also-by', item.author), foot);
-  made.append(said);
-  wire(made, item);
-  alsoCovered(made, item);
-  return made;
-}
-
-/** Gives one of those cards its cover, and the same picture out of focus as its ground
-    (dimmed as the largest tile's is: shadeOf), asking for the cover to be made if it has
-    not been yet. */
-function alsoCovered(made, item) {
-  if (item.cover === undefined) return void wantCover(item);
-  if (item.cover === 'none' || !item.file || made.querySelector('.also-cover')) return;
-  const shown = (name) => {
-    const picture = el('img', name);
-    picture.alt = '';
-    picture.draggable = false;
-    picture.src = 'book://c/' + encodeURIComponent(item.file);
-    return picture;
-  };
-  const haze = el('span', 'lead-haze');
-  haze.append(shown(''));
-  const cover = shown('also-cover');
-  cover.dataset.kind = item.kind;
-  // (A slide, not a sheet, stands as it lies. One kept before it was asked which way it lies is asked now, once.)
-  if (item.across) cover.dataset.lie = '';
-  else if (item.kind === 'pdf') {
-    cover.addEventListener('load', () => {
-      if (!lying(cover)) return;
-      item.across = true;
-      save();
-      cover.dataset.lie = '';
-    });
-  }
-  const lay = (dim) => {
-    if (!dim) return; // (a page of words, out of focus, is only grey: the card keeps its dark)
-    haze.style.setProperty('--dim', dim);
-    haze.classList.add('ready');
-  };
-  if (shades.has(item.file)) lay(shades.get(item.file));
-  else shadeOf(item).then(lay, () => lay('0.5'));
-  // (A picture no longer where it was kept is made again; the card stands without one until then.)
-  cover.addEventListener('error', () => {
-    haze.remove();
-    cover.remove();
-    shades.delete(item.file);
-    delete item.cover;
-    wantCover(item);
-  });
-  made.prepend(haze, cover);
 }
 
 /** A tile that lists items under a name: as many of them as fit its height, and never fewer
@@ -1426,15 +1388,14 @@ function home() {
     made.append(begin());
     return [made];
   }
-  const { lead, also } = going();
+  const { lead, more } = going();
+  const featured = featureAvailable && lead?.kind === 'book';
   // What is already on the page is not shown a second time.
-  const under = [lead, ...also];
+  const under = featured ? [lead, ...more] : [lead];
   const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added);
-  const lists = also.length ? [['Also reading', also]] : [];
   const recall = recallTile();
   const made = el('div', 'tiles');
-  const featured = featureAvailable && lead?.kind === 'book';
-  if (featured) made.append(featureTile(lead));
+  if (featured) made.append(featureTile(lead, more));
   else {
     if (lead) made.append(leadTile(lead));
     if (featureAvailable && items.some(onWall)) $('heading-side').append(wallButton('Bookshelf'));
@@ -1442,15 +1403,12 @@ function home() {
   const week = weekTile();
   made.append(week);
   if (recall) made.append(recall);
-  else if (lists.length) made.append(alsoTile(lists.shift()[1], 'wide'));
   else if (lead) week.classList.add('tall');
-  // The rest, under those, each across the page: what else you are reading, then what was
-  // added lately. (With nothing for there, the tiles share the window's height between them.)
-  if (recent.length) lists.push(['Recently added', recent]);
-  if (!lists.length) return [made];
+  // Under those, across the page: what was added lately. (With nothing for there, the tiles
+  // share the window's height between them.)
+  if (!recent.length) return [made];
   const rest = el('div', 'tiles-rest');
-  // (One under the other: the last takes what height is left, and one before it shows all it has.)
-  rest.append(...lists.map(([name, list], at) => (list === also ? alsoTile(list) : listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT))));
+  rest.append(listTile('Recently added', recent, '', RECENT));
   const page = el('div', 'tiles-page');
   page.append(made, rest);
   return [page];
@@ -1633,7 +1591,6 @@ async function makeCovers() {
     }
     save();
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
-    for (const shown of document.querySelectorAll('.also-card')) if (shown.item === item) alsoCovered(shown, item);
     wall?.scene?.covered(item);
     featureScene?.covered(item);
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);

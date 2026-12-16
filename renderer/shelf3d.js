@@ -9,6 +9,9 @@ const GAP = 28;
 const APART = 136;
 const FACE = DEEP * LENS / (LENS - OUT);
 const COVER = TALL * LENS / (LENS - OUT);
+// Home's tile looks through a shorter lens, so a raised book is seen a little wider there.
+const HOME_LENS = 2400;
+const FRONT = DEEP * HOME_LENS / (HOME_LENS - OUT);
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 // Break rows near equal shares of the total spine width. Try another row
@@ -181,7 +184,15 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     paper();
   }
 
-  const featureScale = () => Math.min(height / 810, width / 580);
+  // Home's tile holds one book, or a short row of them with one raised. The row is
+  // measured with its thinnest book raised, so it fits whichever one is.
+  const alone = () => Boolean(featured) && books.length < 2;
+  const featureScale = () => {
+    if (alone()) return Math.min(height / 810, width / 580);
+    const spans = books.map((item) => thickness(item) + GAP);
+    const row = spans.reduce((sum, span) => sum + span, FRONT + GAP - Math.min(...spans));
+    return Math.min(height / 810, width / (row + 96));
+  };
   function size() {
     const w = stand.clientWidth, h = stand.clientHeight;
     const ratio = Math.min(devicePixelRatio, 2);
@@ -193,6 +204,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     // same book and paint the new camera view before the browser composites.
     if (featured && painted) {
       unit = featureScale();
+      if (layout) layout.unit = unit;
       view(unit);
       renderer.render(scene, camera);
       return;
@@ -223,7 +235,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
 
   // Extend the lens for wide shelves and deep groups of moving books.
   function view(scale, travel = 0) {
-    lens = featured ? 2400 : Math.max(LENS, width / scale * 2, travel * 8.5);
+    lens = featured ? HOME_LENS : Math.max(LENS, width / scale * 2, travel * 8.5);
     camera.position.z = lens;
     camera.far = lens + 1000;
     camera.fov = 2 * Math.atan(height / scale / 2 / lens) * 180 / Math.PI;
@@ -251,7 +263,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     const selected = books[index];
     focus = null;
     // Reserve the gap on the side of the spine where the jacket shows.
-    const space = (item) => item === selected ? FACE : thickness(item);
+    const space = (item) => item === selected ? (featured ? FRONT : FACE) : thickness(item);
     for (const [r, row] of rows.entries()) {
       const y = featured ? -9 : ((rows.length - 1) / 2 - r) * (TALL + APART);
       const extent = row.reduce((sum, item) => sum + space(item) + GAP, 0);
@@ -335,7 +347,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
       const { at, from, to, start, shadow } = book;
       const { group, thick, exposure } = book.binding;
       // Keep the original three-quarter view on Home as the resting pose.
-      if (featured) {
+      if (alone()) {
         group.position.y = at.y;
         group.rotation.set(.08 + pitch, -Math.PI / 2 + .44 + yaw, 0, 'XYZ');
         shadow.set(group, thick, lens, light, 1);
@@ -383,7 +395,9 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
         lift + carry + Math.cos(lean) * pivot + Math.cos(swivel) * pull / 2 - turn * thick / 2,
       );
       group.scale.setScalar(1 - turn * carry / lens);
-      group.rotation.set(inspect * pitch, angle + inspect * yaw, 0, 'XYZ');
+      // On Home the raised book rests in the same three-quarter view as a book alone there.
+      const rest = featured ? inspect : 0;
+      group.rotation.set(inspect * pitch + .08 * rest, angle + inspect * yaw + .44 * rest, 0, 'XYZ');
       if (tilt) group.rotateX(tilt);
       exposure.value = .62 + .38 * Math.max(turn + h, rise) - .25 * (raised - rise);
       book.binding.reveal.value = pull + DEEP * (turn + rise);
@@ -427,7 +441,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
   }
   let cursorAt = null;
   function hand(book) {
-    canvas.style.cursor = book ? 'grab' : '';
+    canvas.style.cursor = !book ? '' : featured && book !== focus ? 'pointer' : 'grab';
   }
   function point(e, hover = true) {
     cursorAt = e && { clientX: e.clientX, clientY: e.clientY };
@@ -472,7 +486,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
       drag.moved = true;
       if (!drag.book) return;
       keyboard = null;
-      if (drag.book.item !== books[index]) select(drag.book.item);
+      if (drag.book.item !== books[index]) select?.(drag.book.item);
       drag.yaw = drag.startYaw + clamp(dx / unit / 126, -Math.PI, Math.PI);
       drag.pitch = clamp(drag.startPitch + dy / unit / 240, -.84, .84);
       canvas.style.cursor = 'grabbing';
@@ -497,7 +511,9 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     const { book, moved, x, y } = drag;
     drag = null;
     point(e, false);
-    if (moved || featured || sort || Math.hypot(e.clientX - x, e.clientY - y) >= 5) return;
+    if (moved || sort || Math.hypot(e.clientX - x, e.clientY - y) >= 5) return;
+    // On Home a press on the raised book resumes it, and one on another brings that one up.
+    if (featured) return book === focus ? openSelected?.() : select?.(book.item);
     if (book && book === focus) return openSelected();
     if (book || focus) select(book?.item ?? null);
   });

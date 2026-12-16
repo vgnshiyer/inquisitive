@@ -79,44 +79,48 @@ try {
   await tab('home');
   const before = await readingHistory();
   await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas')`), 'the featured book');
-  show('half-width feature beside the stacked tiles', await run(`(() => {
-    const [feature, week, also] = ['.feature', '.week', '.also'].map(s => document.querySelector(s).getBoundingClientRect());
+  show('half-width feature beside the week', await run(`(() => {
+    const [feature, week] = ['.feature', '.week'].map(s => document.querySelector(s).getBoundingClientRect());
     return Math.abs(feature.width - week.width) < 1 && feature.right < week.left &&
-      feature.top === week.top && also.left === week.left && feature.bottom === also.bottom;
+      feature.top === week.top && feature.bottom === week.bottom && !document.querySelector('.also');
   })()`));
   const clip = await run(`(() => {
     const r = document.querySelector('.feature-stand').getBoundingClientRect();
     return { x: Math.ceil(r.x), y: Math.ceil(r.y), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1, scale: 1 };
   })()`);
-  // Measure the dark sample cover through its centre, away from the expand
-  // button. A lone face-out book is about two thirds as wide as it is tall.
-  async function singleCover() {
-    await redraw();
-    const { data } = await send('Page.captureScreenshot', { format: 'png', clip });
-    const { width, height, at } = png(Buffer.from(data, 'base64'));
-    function span(length, pixel) {
-      const dark = (i) => pixel(i).some((channel) => channel < 135);
-      let lo = 0, hi = length - 1;
-      while (lo <= hi && !dark(lo)) lo++;
-      while (hi >= lo && !dark(hi)) hi--;
-      return hi - lo + 1;
+  // Find the books across the middle of the stand by the cursor each one shows: a hand
+  // that grabs on the raised book, a pointing hand on the others standing beside it.
+  const hand = () => run(`getComputedStyle(document.querySelector('.feature-stand canvas')).cursor`);
+  const cy = Math.floor(clip.y + clip.height / 2);
+  const middle = (list) => list[list.length >> 1];
+  async function across() {
+    const found = { grab: [], pointer: [] };
+    for (let x = clip.x + 3; x < clip.x + clip.width; x += 3) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: cy });
+      found[await hand()]?.push(x);
     }
-    const w = span(width, (x) => at(x, Math.floor(height / 2)));
-    const h = span(height, (y) => at(Math.floor(width / 2), y));
-    return h > height / 2 && w / h > .5 && w / h < .8;
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: clip.x + 2, y: clip.y + 2 });
+    return found;
   }
-  show('Home features only the current book', await singleCover() && await run(`document.querySelector('.feature-read').item.id === 'geb' && !document.querySelector('#heading-side .wall-open')`));
-  const cx = Math.floor(clip.x + clip.width / 2), cy = Math.floor(clip.y + clip.height / 2);
+  const raisedId = () => run(`document.querySelectorAll('.feature-read').length === 1 && document.querySelector('.feature-read').item.id`);
   const stillOnHome = async () => {
     await redraw();
     return await run(`tab.home && !wall && !open`) && await readingHistory() === before;
   };
-  await press(cx, cy);
-  show('clicking the featured book stays on Home', await stillOnHome());
+  let books = await across();
+  show('Home stands the current book among the others being read', books.grab.length > 0 && books.pointer.length > 0 &&
+    await raisedId() === 'geb' && await run(`!document.querySelector('#heading-side .wall-open')`));
+  await press(middle(books.pointer), cy);
+  show('a press on another book brings it up without reading it', ['gene', 'hamming'].includes(await raisedId()) && await stillOnHome());
+  // Home drawn again begins from the book read last.
+  await run('drawShelf()');
+  await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas')`), 'the featured book again');
+  books = await across();
+  const cx = middle(books.grab);
   const ring = () => run(`document.activeElement.matches('.feature-stand:focus-visible')`);
+  await press(clip.x + 3, clip.y + 3);
   const pointerRing = await ring();
-  await press(clip.x + 24, cy);
-  show('clicking beside the featured book stays on Home', await stillOnHome());
+  show('clicking beside the books stays on Home', await raisedId() === 'geb' && await stillOnHome());
 
   // Compare the print itself, clear of the shadow, focus outline and expand icon.
   async function jacket() {
@@ -124,7 +128,6 @@ try {
     const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: cx - 30, y: cy - 48, width: 60, height: 96, scale: 1 } });
     return data;
   }
-  const hand = () => run(`getComputedStyle(document.querySelector('.feature-stand canvas')).cursor`);
   await run(`document.querySelector('.feature-stand').focus()`);
   const initial = await jacket();
   await key('ArrowRight');
@@ -303,6 +306,11 @@ try {
   await key('Escape');
   await redraw();
   show('reader returns to Home', await run(`document.body.dataset.screen === 'library' && !!document.querySelector('.feature .wall-open')`));
+  await until(() => run(`!!document.querySelector('.feature-stand[aria-busy="false"] canvas')`), 'the featured book after reading');
+  await press(middle((await across()).grab), cy);
+  show('a press on the raised book resumes it', await run(`open?.id === 'gene' && document.body.dataset.screen === 'reading' && document.querySelector('#crumbs .step').textContent === 'Home'`));
+  await key('Escape');
+  await redraw();
 
   await openShelf();
   await key('Enter');
