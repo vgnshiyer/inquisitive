@@ -1,5 +1,8 @@
-library inert	true
-library controls	["Library","Bookshelf","Collection","Author","Save picture"]
+Home starts with the current cover facing out	true
+Home picks another book without changing the reading target	true
+Home inspection preserves reading history	true
+Home inert	true
+bookshelf controls	["Home","Bookshelf","Collection","Author","Save picture"]
 opens spine out	true
 spine selection	true
 drag keeps book on shelf	true
@@ -11,7 +14,7 @@ no arrow buttons	true
 wrap	true
 order changes, selection stays	true
 escape puts book back	true
-back to library	true
+back to Home	true
 enter selects first book	true
 enter puts book back	true
 caption is display only	true
@@ -19,8 +22,14 @@ cover puts book back	true
 shadow falls away from pointer	true
 reversing a sort restores the second spine	true
 reading history unchanged	true
+Continue reading opens the original book	true
+reader returns to Home	true
 one book in collection	true
 no books in collection	true
+no bookshelf on Library	true
 ordinary reader returns to library	true
+Home keeps the PDF lead beside the shelf	true
+Home with no books keeps the PDF lead	true
+Home with no reading in progress features the newest book	true
 drag from last row	true
 logs	"[]"

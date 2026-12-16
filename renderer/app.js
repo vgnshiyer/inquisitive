@@ -326,6 +326,8 @@ const looks = { library: { kind: 'all', sort: 'opened' }, collections: { kind: '
 const LAYS = [['list', 'List'], ['grid', 'Grid']];
 let lay = localStorage.getItem('lay') === 'grid' ? 'grid' : 'list';
 let wall = null; // The full-window bookshelf, while open.
+let featureScene = null; // Home's smaller shelf, while visible.
+let featureAvailable = true;
 /** Of these items, the ones a page is showing, in the order it has them in. */
 const shown = (list, look) => list.filter((item) => look.kind === 'all' || item.kind === look.kind).sort(sortOf(look.sort)[2]);
 let palette = null; // the collection whose colours are laid out to choose from, if any
@@ -1075,16 +1077,52 @@ let wallBy = localStorage.getItem('wall') === 'author' ? 'author' : 'collection'
 const wallCollection = () => tab.shelves && collections.find((c) => c.id === shelfOnly);
 const onWall = (item) => item.kind === 'book' && (item.collection === shelfOnly || !wallCollection());
 
-function wallBooks() {
+function wallBooks(by = wallBy) {
   const order = new Map(collections.map(({ id }, index) => [id, index]));
-  const place = (item) => wallBy === 'author' ? 0 : order.get(item.collection) ?? collections.length;
+  const place = (item) => by === 'author' ? 0 : order.get(item.collection) ?? collections.length;
   const compare = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
   return items.filter(onWall).sort((a, b) =>
     place(a) - place(b) || !a.author - !b.author || compare.compare(a.author ?? '', b.author ?? '') || compare.compare(a.title, b.title));
 }
 
-// Load Three only when the shelf is requested. The native dialog keeps keyboard focus
-// and clicks inside it, including while the books are still being built.
+function wallButton(label) {
+  const button = el('button', 'wall-open');
+  button.type = 'button';
+  button.dataset.tip = label;
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.append(el('span', 'icon'));
+  button.addEventListener('click', openWall);
+  return button;
+}
+
+// On Home the keys belong to the shelf alone. In the dialog they work
+// from the sort buttons too.
+function browseBooks(stand, shelf, area = stand) {
+  stand.tabIndex = 0;
+  stand.setAttribute('role', 'group');
+  stand.setAttribute('aria-label', 'Bookshelf. Use left and right arrows to browse, Enter to inspect or put a book back');
+  area.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const { books, selected, select } = shelf;
+    const step = (by) => {
+      const start = selected ? books.indexOf(selected) : by > 0 ? -1 : 0;
+      select(books[(start + by + books.length) % books.length]);
+    };
+    if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'Home') select(books[0]);
+    else if (e.key === 'End') select(books.at(-1));
+    else if (e.key === 'Enter' && e.target === stand) select(selected ? null : books[0]);
+    else if (e.key === 'Escape' && area === stand) select(null);
+    else return;
+    e.preventDefault();
+    stand.focus({ preventScroll: true });
+  });
+}
+
+// The native dialog keeps keyboard focus and clicks inside it, including
+// while the books are still being built.
 async function openWall(event) {
   const from = event.currentTarget;
   if (wall || from.disabled) return;
@@ -1098,12 +1136,6 @@ async function openWall(event) {
     made.id = 'wall';
     made.setAttribute('aria-label', 'Bookshelf');
     const stand = el('div', 'wall-stand');
-    const step = (by) => {
-      const { books, selected } = wall;
-      const start = selected ? books.indexOf(selected) : by > 0 ? -1 : 0;
-      select(books[(start + by + books.length) % books.length]);
-    };
-
     // Books here are for inspection only. The title and progress are a caption.
     const caption = el('div', 'wall-caption');
     caption.setAttribute('aria-live', 'polite');
@@ -1149,27 +1181,13 @@ async function openWall(event) {
         caption.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 240, duration: 200, fill: 'backwards' });
       }
     };
-    made.addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const { books } = wall;
-      if (e.key === 'ArrowLeft') step(-1);
-      else if (e.key === 'ArrowRight') step(1);
-      else if (e.key === 'Home') select(books[0]);
-      else if (e.key === 'End') select(books.at(-1));
-      else if (e.key === 'Enter' && e.target === stand) select(wall.selected ? null : books[0]);
-      else return;
-      e.preventDefault();
-      stand.focus({ preventScroll: true });
-    });
     made.addEventListener('cancel', closeWall);
-    stand.tabIndex = 0;
-    stand.setAttribute('role', 'group');
-    stand.setAttribute('aria-label', 'Use left and right arrows to browse, Enter to inspect or put a book back');
     // Bring the app's own top bar into the modal so the path stays keyboard accessible.
     stand.autofocus = true;
     made.append($('top'), stand, bar);
     document.body.append(made);
     wall = { made, from, select, selected: null };
+    browseBooks(stand, wall, made);
     drawCrumbs();
     shy(true);
     made.showModal();
@@ -1242,20 +1260,65 @@ function begin(line) {
   return made;
 }
 
-/** Home's largest tile: what you had open last. Its title, large; and under it, on one line
-    at the tile's foot, who wrote it and what it is, with the ring showing how far you are at
-    the line's right. The whole of it opens the item, as a card does (it is one), so it has
-    no button of its own. */
-function leadTile(item) {
-  const made = el('button', 'card tile lead');
+/** The reading action on Home. When paired with the shelf, only the copy
+    opens the item and the shelf supplies the cover. */
+function leadTile(item, featured = false, label = 'Continue reading') {
+  const made = el('button', featured ? 'card feature-read' : 'card tile lead');
   made.type = 'button';
   made.dataset.hue = hueOf(item);
   const foot = el('span', 'lead-foot');
-  foot.append(el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), placed(item));
-  made.append(el('span', 'tile-label', 'Continue reading'), el('span', 'lead-title', item.title), foot);
+  const progress = item.progress > 0 && item.progress < 1 ? placed(item) : el('span', 'card-state', placeOf(item));
+  foot.append(el('span', 'lead-by', [item.author, KINDS[item.kind], lengthOf(item)].filter(Boolean).join(' · ')), progress);
+  made.append(el('span', 'tile-label', label), el('span', 'lead-title', item.title), foot);
   wire(made, item);
-  tinted(made, item);
+  if (!featured) tinted(made, item);
   return made;
+}
+
+function featureTile(books, item, continuing) {
+  const made = el('section', 'tile full feature');
+  const stand = el('div', 'feature-stand');
+  stand.setAttribute('aria-busy', 'true');
+  const caption = el('span', 'feature-caption');
+  caption.setAttribute('aria-live', 'polite');
+  caption.hidden = true;
+  stand.append(caption);
+  made.append(leadTile(item, true, continuing ? 'Continue reading' : 'On your bookshelf'), stand, wallButton('Expand bookshelf'));
+  showFeature(stand, caption, books, item);
+  return made;
+}
+
+async function showFeature(stand, caption, books, item) {
+  try {
+    const { shelf3d } = await import('./shelf3d.js');
+    if (!stand.isConnected || open) return;
+    const shelf = { books, select };
+    const scene = shelf3d(stand, {
+      compact: true, select, wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
+    });
+    featureScene = scene;
+    function select(picked) {
+      shelf.selected = picked;
+      scene.show(books, books.indexOf(picked));
+      caption.hidden = !picked || picked === item;
+      caption.textContent = picked?.title ?? '';
+      caption.title = [picked?.title, picked?.author].filter(Boolean).join(' · ');
+    }
+    browseBooks(stand, shelf);
+    // A PDF or article can still be the last thing read. Leave the books
+    // spine out in that case, without changing the reading action.
+    select(books.includes(item) ? item : null);
+  } catch (error) {
+    if (!stand.isConnected || open) return;
+    console.warn('Falling back to the reading tile', error);
+    featureAvailable = false;
+    drawShelf();
+  }
+}
+
+function clearFeature() {
+  featureScene?.dispose();
+  featureScene = null;
 }
 
 /** What else you are reading, on Home: a row of cards, each its item's cover on a ground
@@ -1348,11 +1411,8 @@ function listTile(name, list, size = '', least = 3) {
   return made;
 }
 
-/** Home: a page of tiles. What you had open last, largest; beside it the week's reading, and
-    under that one of your highlights (or, with none, what else you are reading). These keep
-    a height of their own. Under them, taking what height the window has left: what else you
-    are reading, the nearest to its end first, and what was added lately. A list shows as many lines as fit its tile. A tile with nothing to show is
-    left out, and the others take up its room. */
+/** Home's featured book stands above the week and a highlight or other
+    reading. Without books, keep the reading tile beside the week. */
 function home() {
   if (!items.length) {
     const made = el('div', 'home-empty');
@@ -1360,26 +1420,31 @@ function home() {
     return [made];
   }
   const { lead, also } = going();
+  const books = featureAvailable ? wallBooks('collection') : [];
+  // With nothing recent to resume, feature the newest book on the shelf.
+  const featured = lead ?? books.reduce((latest, item) => !latest || item.added > latest.added ? item : latest, null);
   // What is already on the page is not shown a second time.
-  const under = [lead, ...also];
+  const under = [featured, ...also];
   const recent = items.filter((item) => !under.includes(item)).sort((a, b) => b.added - a.added);
-  const lists = also.length ? [['Also reading', also]] : [];
+  const others = also.filter((item) => item !== featured);
+  const lists = others.length ? [['Also reading', others]] : [];
   const recall = recallTile();
   const made = el('div', 'tiles');
-  if (lead) made.append(leadTile(lead));
-  made.append(weekTile());
-  // Beside the largest tile: the week, two across, and under it the highlight (or, with no
-  // highlight, what else you are reading).
+  if (books.length) made.append(featureTile(books, featured, !!lead));
+  else if (lead) made.append(leadTile(lead));
+  const week = weekTile();
+  made.append(week);
   if (recall) made.append(recall);
   else if (lists.length) made.append(alsoTile(lists.shift()[1], 'wide'));
-  else if (lead) for (const tile of made.querySelectorAll('.tile:not(.lead)')) tile.classList.add('tall');
+  else if (books.length) week.classList.add('full');
+  else if (lead) week.classList.add('tall');
   // The rest, under those, each across the page: what else you are reading, then what was
   // added lately. (With nothing for there, the tiles share the window's height between them.)
   if (recent.length) lists.push(['Recently added', recent]);
   if (!lists.length) return [made];
   const rest = el('div', 'tiles-rest');
   // (One under the other: the last takes what height is left, and one before it shows all it has.)
-  rest.append(...lists.map(([name, list], at) => (list === also ? alsoTile(list) : listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT))));
+  rest.append(...lists.map(([name, list], at) => (list === others ? alsoTile(list) : listTile(name, list, '', at < lists.length - 1 ? list.length : RECENT))));
   const page = el('div', 'tiles-page');
   page.append(made, rest);
   return [page];
@@ -1558,6 +1623,7 @@ async function makeCovers() {
     for (const shown of document.querySelectorAll('.card.slab')) if (shown.item === item) covered(shown, item);
     for (const shown of document.querySelectorAll('.also-card')) if (shown.item === item) alsoCovered(shown, item);
     wall?.scene?.covered(item);
+    featureScene?.covered(item);
     for (const shown of document.querySelectorAll('.card.lead')) if (shown.item === item) tinted(shown, item);
   }
   coverBusy = false;
@@ -2078,21 +2144,18 @@ function shelfTools(look) {
     lays.append(pill);
   }
   made.append(lays);
-  // The bookshelf opens over either view.
-  const shelf = el('button', 'wall-open');
-  shelf.type = 'button';
-  shelf.dataset.tip = 'Bookshelf';
-  shelf.setAttribute('aria-label', 'Bookshelf');
-  shelf.append(el('span', 'icon'));
-  shelf.addEventListener('click', openWall);
-  shelf.hidden = !items.some(onWall);
-  made.append(shelf);
+  // Home opens the complete shelf. Keep the collection view's own shortcut.
+  const shelf = tab.shelves ? wallButton('Bookshelf') : null;
+  if (shelf) {
+    shelf.hidden = !items.some(onWall);
+    made.append(shelf);
+  }
   // The page is drawn again at each choice, but these stay where they are and are only
   // brought into line with it: so the strip's dark piece slides to the kind chosen, as
   // Settings' do.
   made.look = look;
   made.sync = () => {
-    shelf.hidden = !items.some(onWall);
+    if (shelf) shelf.hidden = !items.some(onWall);
     [...lays.children].forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.lay === lay)));
     [...kinds.children].forEach((pill, i) => pill.setAttribute('aria-pressed', String(FILTERS[i][0] === look.kind)));
     button.setAttribute('aria-label', 'Sort: ' + sortOf(look.sort)[1]);
@@ -3345,6 +3408,7 @@ async function addArticle(address) {
 /** Draws the page the rail has chosen. Whatever changes the library draws it again, so this
     is also where the library is kept. */
 function drawShelf() {
+  clearFeature();
   save();
   drawRail(); // (the collections may have changed: the rail lists them, and marks the one shown by itself)
   if (wall) drawWall();
@@ -3461,6 +3525,7 @@ function drawPage() {
 }
 
 function read(item) {
+  clearFeature();
   shut();
   open = item;
   item.opened = Date.now();
