@@ -60,7 +60,7 @@ const SORTS = [
 const sortOf = (id) => SORTS.flatMap(([, orders]) => orders).find(([key]) => key === id);
 
 const RECENT = 4; // how many lines a list under Home's tiles shows at the least (it shows as many as fit the window)
-const MORE = 3; // how many started books stand on Home beside the one to carry on with
+const MORE = 2; // how many started books stand on Home beside the one to carry on with: one at either side of it
 const STALE = 30; // days unopened after which a started item leaves Home (it stays in Library)
 const NEAR = 0.8; // how far through a thing is close to finishing
 
@@ -94,6 +94,8 @@ const daysSince = (time) => Math.round((new Date().setHours(0, 0, 0, 0) - new Da
 // arrive a moment after the window opens (see the foot of this file) and are kept as they
 // change (save).
 const SAMPLING = new URLSearchParams(location.search).has('sample');
+// (The window is glass, but in a run off the screen: see main.js.)
+if (new URLSearchParams(location.search).has('glass')) document.documentElement.dataset.glass = '';
 const past = (days) => (days == null ? undefined : Date.now() - days * DAY);
 let items = SAMPLING ? SAMPLE.map((item) => ({ ...item, added: past(item.added), opened: past(item.opened), finished: past(item.finished) })) : [];
 if (!SAMPLING) collections.length = 0;
@@ -1076,8 +1078,7 @@ const WALL_BY = [['collection', 'Collection'], ['author', 'Author']];
 let wallBy = localStorage.getItem('wall') === 'author' ? 'author' : 'collection';
 
 // When a single collection is open, keep the shelf inside it too.
-const wallCollection = () => tab.shelves && collections.find((c) => c.id === shelfOnly);
-const onWall = (item) => item.kind === 'book' && (item.collection === shelfOnly || !wallCollection());
+const onWall = (item) => item.kind === 'book'; // (the bookshelf is opened from Home, and holds every book)
 
 function wallBooks() {
   const order = new Map(collections.map(({ id }, index) => [id, index]));
@@ -1148,7 +1149,7 @@ async function openWall(event) {
     keep.append(el('span', 'icon'), el('span', '', 'Save picture'));
     keep.disabled = true;
     keep.addEventListener('click', () => wall.scene.save());
-    if (!wallCollection()) bar.append(by);
+    bar.append(by);
     bar.append(keep);
 
     const select = (item) => {
@@ -1308,7 +1309,9 @@ function leadTile(item, featured = false) {
 function featureTile(lead, more) {
   const made = el('section', 'tile wide tall feature');
   const stand = el('div', 'feature-stand');
-  const books = [lead, ...more];
+  // The book to carry on with stands in the middle, the others on either side of it by turns.
+  const books = [lead];
+  more.forEach((item, i) => (i % 2 ? books.push(item) : books.unshift(item)));
   let up = lead;
   let said = leadTile(lead, true);
   const name = () => stand.setAttribute('aria-label', 'Inspect ' + up.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
@@ -1317,7 +1320,7 @@ function featureTile(lead, more) {
   stand.setAttribute('aria-busy', 'true');
   name();
   made.append(said, stand, wallButton('View bookshelf'));
-  showFeature(stand, books, {
+  showFeature(stand, books, books.indexOf(lead), {
     openSelected: () => read(up),
     select(item) {
       if (item === up || !books.includes(item)) return;
@@ -1342,14 +1345,14 @@ function featureTile(lead, more) {
   return made;
 }
 
-async function showFeature(stand, books, does) {
+async function showFeature(stand, books, at, does) {
   try {
     const { shelf3d } = await import('./shelf3d.js');
     if (!stand.isConnected || open) return;
     featureScene = shelf3d(stand, {
-      ...does, featured: books[0], wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
+      ...does, featured: books[at], wantCover, onReady: () => stand.setAttribute('aria-busy', 'false'),
     });
-    if (books.length > 1) featureScene.show(books, 0);
+    if (books.length > 1) featureScene.show(books, at);
   } catch (error) {
     if (!stand.isConnected || open) return;
     console.warn('Falling back to the reading tile', error);
@@ -2115,18 +2118,11 @@ function shelfTools(look) {
     lays.append(pill);
   }
   made.append(lays);
-  // Home opens the complete shelf. Keep the collection view's own shortcut.
-  const shelf = tab.shelves ? wallButton('Bookshelf') : null;
-  if (shelf) {
-    shelf.hidden = !items.some(onWall);
-    made.append(shelf);
-  }
   // The page is drawn again at each choice, but these stay where they are and are only
   // brought into line with it: so the strip's dark piece slides to the kind chosen, as
   // Settings' do.
   made.look = look;
   made.sync = () => {
-    if (shelf) shelf.hidden = !items.some(onWall);
     [...lays.children].forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.lay === lay)));
     [...kinds.children].forEach((pill, i) => pill.setAttribute('aria-pressed', String(FILTERS[i][0] === look.kind)));
     button.setAttribute('aria-label', 'Sort: ' + sortOf(look.sort)[1]);

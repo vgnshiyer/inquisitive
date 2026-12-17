@@ -22,6 +22,7 @@
      paper's ink. */
   --ground: #e6e6e4;
   --panel: #fafaf9;
+  --panel-edge: #dededc; /* a faint line around the centre panel: a step darker than the ground here, a step lighter in the dark */
   --library-ink: #1f1f21;
   --library-soft: #66676b;
   /* How much ink goes into each of those. The amounts differ from paper to paper (below), so
@@ -87,7 +88,14 @@
   :root {
     --paper: #1a1a1a;
     --ink: #ebebeb;
-    --ground: #131313;
+    --ground: #151513;
+    /* The sidebar's own, on that ground: its names (lighter than the quiet ink elsewhere),
+       its icons where you are not (dimmer than their names), and the ground of a tab that
+       is pointed at or is the one you are in. */
+    --rail-ink: #c5c5c3;
+    --rail-icon: #6b6b69;
+    --rail-fill: #222220;
+    --panel-edge: #181818; /* a faint line around the centre panel, a step lighter than the ground */
     --panel: #0e0e0e; /* in the dark a panel is a step darker than the ground, not lighter */
     --library-ink: #f3f3f3;
     --library-soft: #ababab;
@@ -271,6 +279,18 @@ body[data-screen='library'] {
   --rule: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
+/* Glass (main.js): the ground is thinned, so that what is behind the window shows through
+   it, blurred by macOS. The centre panel on it stays solid. */
+:root[data-glass] body[data-screen='library'] {
+  background: color-mix(in srgb, var(--ground) var(--glass-ground, 58%), transparent);
+}
+
+/* (The mist over the top bar would lay the ground on again there; with the panel fixed under
+   the bar it has nothing to veil, but on the sheet of highlights.) */
+:root[data-glass] body[data-screen='library']:not([data-view='highlights']) #mist {
+  display: none;
+}
+
 button {
   font: inherit;
   letter-spacing: inherit;
@@ -371,9 +391,9 @@ body[data-screen='library'] #mist {
 }
 
 /* The one at the left widens the rail to show the tabs' names, and narrows it again. */
-#rail-toggle .icon { mask-image: url(icons/siderbar-outline.svg); }
-body[data-rail='wide'] #rail-toggle .icon { mask-image: url(icons/siderbar-bold.svg); } /* (the filled one, while the rail is open) */
-[data-tool='add'] .icon { mask-image: url(icons/add-circle-linear.svg); }
+#rail-toggle .icon { mask-image: url(icons/panel-left.svg); }
+body[data-rail='wide'] #rail-toggle .icon { mask-image: url(icons/panel-left-open.svg); } /* (its left side filled, while the rail is open) */
+[data-tool='add'] .icon { mask-image: url(icons/add-linear.svg); }
 [data-tool='search'] .icon { mask-image: url(icons/magnifier-linear.svg); }
 [data-tool='find'] .icon { mask-image: url(icons/magnifier-linear.svg); }
 [data-tool='lights'] .icon { mask-image: url(icons/highlighter-linear.svg); }
@@ -456,6 +476,33 @@ body:is([data-screen='reading'], [data-view='highlights']):has(#top:focus-within
   gap: 2px;
 }
 
+/* Add, the last thing in the bar: a plus and the word, filled, its right edge on the panels'. */
+#library-tools {
+  align-items: center;
+}
+
+#top [data-tool='add'] {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  height: 28px;
+  margin: 0 -1px 0 6px;
+  padding: 0 12px 0 8px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 500;
+}
+
+#top [data-tool='add']:hover {
+  background: color-mix(in srgb, var(--ink) 84%, var(--ground));
+}
+
+#top [data-tool='add'] .icon {
+  width: 18px;
+  height: 18px;
+}
+
 body[data-screen='library'] #reading-tools,
 body[data-screen='reading'] #library-tools,
 body[data-view='settings'] #library-tools {
@@ -520,7 +567,7 @@ body[data-screen='reading'] #rail {
   border: 0;
   border-radius: 10px; /* a box with rounded corners, as a line of a list is; slim, the tab is as wide as it is tall, so a square */
   background: transparent;
-  color: var(--soft);
+  color: var(--rail-ink, var(--soft));
   text-align: left;
   white-space: nowrap;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -540,7 +587,7 @@ body[data-rail='wide'] .tab-name {
 }
 
 .tab:not(:disabled):hover {
-  background: var(--hover);
+  background: var(--rail-fill, var(--hover));
   color: var(--ink);
 }
 
@@ -626,7 +673,7 @@ body[data-rail='wide'] #rail-fold {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--soft);
+  color: var(--rail-ink, var(--soft));
   text-align: left;
   white-space: nowrap;
   touch-action: none;
@@ -741,9 +788,23 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
 /* The tab you are in: its icon is the filled one, its name is darker and heavier, and it
    keeps the ground that a tab pointed at has. */
 .tab[aria-current='true'] {
-  background: var(--hover);
+  background: var(--rail-fill, var(--hover));
   color: var(--ink);
   font-weight: 500;
+}
+
+/* In the dark a tab's icon is dimmer than its name, until the tab is pointed at or is the
+   one you are in: then it is the ink, as the name is. */
+@media (prefers-color-scheme: dark) {
+  .tab .icon {
+    background: var(--rail-icon);
+    transition: background-color 0.2s ease;
+  }
+
+  .tab:not(:disabled):hover .icon,
+  .tab[aria-current='true'] .icon {
+    background: var(--ink);
+  }
 }
 
 /* Every icon is one of Solar's (renderer/icons), drawn at 22px, with a line a little
@@ -760,13 +821,13 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
 
 .tab[data-tab='home'] .icon { mask-image: url(icons/home-linear.svg); }
 .tab[data-tab='library'] .icon { mask-image: url(icons/book-minimalistic-linear.svg); }
-.tab[data-tab='finished'] .icon { mask-image: url(icons/check-circle-linear.svg); }
+.tab[data-tab='finished'] .icon { mask-image: url(icons/bookmark-check.svg); }
 .tab[data-tab='collections'] .icon { mask-image: url(icons/library-linear.svg); }
 .tab[data-tab='settings'] .icon { mask-image: url(icons/settings-minimalistic-linear.svg); }
 
 .tab[data-tab='home'][aria-current='true'] .icon { mask-image: url(icons/home-bold.svg); }
 .tab[data-tab='library'][aria-current='true'] .icon { mask-image: url(icons/book-minimalistic-bold.svg); }
-.tab[data-tab='finished'][aria-current='true'] .icon { mask-image: url(icons/check-circle-bold.svg); }
+.tab[data-tab='finished'][aria-current='true'] .icon { mask-image: url(icons/bookmark-check-filled.svg); }
 .tab[data-tab='collections'][aria-current='true'] .icon { mask-image: url(icons/library-bold.svg); }
 .tab[data-tab='settings'][aria-current='true'] .icon { mask-image: url(icons/settings-minimalistic-bold.svg); }
 
@@ -974,27 +1035,27 @@ body > main[hidden] {
   --paper: var(--panel); /* (what is drawn in the paper's colour on it is in its own) */
 }
 
-/* Home is no one panel: its greeting stands on the ground, and under it are its tiles. */
+/* A page is one panel that stays where it is: under the bar, clear of the sidebar and of
+   the window's edge, with what is on it scrolling inside it. So it is the library itself
+   that is the panel, and the page fills it. (The sheet of highlights still runs under the
+   bar.) Home is such a panel too: its parts are sections of it, with hairlines between. */
 body[data-view='home'] .shelf {
-  min-height: 0;
-  padding: 0;
-  background: none;
+  --home-room: calc(100vh - 142px - var(--gap)); /* what the panel has under the greeting */
+  padding-bottom: 20px;
 }
 
-/* Every other page is one panel that stays where it is: under the bar, clear of the sidebar
-   and of the window's edge, with what is on it scrolling inside it. So there it is the
-   library itself that is the panel, and the page fills it. (Home, and the sheet of
-   highlights, still run under the bar.) */
-body:not([data-view='home'], [data-view='highlights']) #library {
+body:not([data-view='highlights']) #library {
   grid-row: 2;
   margin: 0 var(--gap) var(--gap);
   padding-top: 0;
   scroll-padding-top: 0;
   border-radius: var(--panel-radius);
   background: var(--panel);
+  outline: 1px solid var(--panel-edge); /* (drawn inside its edge, over what scrolls in it, and taking no room) */
+  outline-offset: -1px;
 }
 
-body:not([data-view='home'], [data-view='highlights']) .shelf {
+body:not([data-view='highlights']) .shelf {
   min-height: 100%;
   margin: 0;
   border-radius: 0;
@@ -1009,10 +1070,6 @@ body:not([data-view='home'], [data-view='highlights']) .shelf {
   column-gap: 24px;
   min-height: 36px;
   margin: 0 0 18px;
-}
-
-body[data-view='home'] #shelf-head {
-  margin: 4px 10px 12px;
 }
 
 #heading {
@@ -1046,14 +1103,16 @@ body[data-view='home'] #shelf-head {
 }
 
 /* ---------- Home's tiles ---------- */
-/* Each panel on Home takes either half the page or its full width. */
+/* Each part of Home takes either half the page or its full width. It stands on the page's
+   panel with room round what is in it, and has no ground or edge of its own. (But what you
+   are reading, which keeps the ground made of its cover: see .card.lead and .feature.) */
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(176px, 1fr); /* (they share the window's height) */
   grid-auto-flow: dense;
-  gap: var(--gap);
-  min-height: calc(100vh - 44px - 56px - var(--gap));
+  gap: 12px;
+  min-height: var(--home-room);
 }
 
 .tile {
@@ -1062,11 +1121,33 @@ body[data-view='home'] #shelf-head {
   min-width: 0;
   padding: 18px 20px 16px;
   border: 0;
-  border-radius: var(--panel-radius);
-  background: var(--panel);
+  border-radius: 12px;
+  background: none;
   --paper: var(--panel);
   color: inherit;
   text-align: left;
+}
+
+/* A hairline parts the highlight from the week over it, and the list from what is over
+   it: in the gap between them, and as wide as the boxes, their padding included. */
+.tiles > :is(.lead, .feature) ~ .recall,
+.tiles-rest > .tile {
+  position: relative;
+}
+
+.tiles > :is(.lead, .feature) ~ .recall::before,
+.tiles-rest > .tile::before {
+  content: '';
+  position: absolute;
+  top: -6.5px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--rule);
+}
+
+.tiles-rest > .tile:first-child::before {
+  top: -13.5px;
 }
 
 .tile.wide {
@@ -1092,8 +1173,8 @@ body[data-view='home'] #shelf-head {
 .tiles-page {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
-  min-height: calc(100vh - 44px - 56px - var(--gap));
+  gap: 48px; /* (room for the line over the list, as far from what is over it as from the list's own heading) */
+  min-height: var(--home-room);
 }
 
 .tiles-page > .tiles {
@@ -1106,11 +1187,15 @@ body[data-view='home'] #shelf-head {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--gap);
+  gap: 12px;
 }
 
+/* (A list under the tiles has no padding at its sides: its name and lines begin and end
+   where the line over it does.) */
 .tiles-rest > .tile {
   flex: none;
+  padding-right: 0;
+  padding-left: 0;
 }
 
 .tiles-rest > .tile:last-child {
@@ -1316,7 +1401,7 @@ body[data-view='home'] #shelf-head {
   height: auto;
   margin: 0;
   padding: 24px 26px 22px;
-  border-radius: var(--panel-radius);
+  border-radius: 12px;
   background: var(--tile);
   color: var(--on);
   transition: background-color 0.3s ease;
@@ -1530,6 +1615,8 @@ body[data-view='home'] #shelf-head {
   grid-template-rows: minmax(0, 1fr) 56px;
   overflow: hidden;
   padding: 0;
+  border: 0;
+  border-radius: 12px;
   background: linear-gradient(115deg, color-mix(in srgb, var(--warm) 60%, var(--panel)), var(--warm));
 }
 
@@ -1541,7 +1628,7 @@ body[data-view='home'] #shelf-head {
   height: auto;
   margin: 0;
   padding: 24px var(--inset) 22px;
-  border-radius: var(--panel-radius);
+  border-radius: 12px;
   background: none;
 }
 
@@ -1562,10 +1649,8 @@ body[data-view='home'] #shelf-head {
 
 /* Home, while the library has nothing in it: the one panel, with the line and the button. */
 .home-empty {
-  min-height: calc(100vh - 44px - 56px - var(--gap));
+  min-height: var(--home-room);
   padding: 0 40px 64px;
-  border-radius: var(--panel-radius);
-  background: var(--panel);
   --paper: var(--panel);
 }
 
@@ -1889,12 +1974,6 @@ body[data-view='collections'] .card-shelf {
 .feature-stand canvas {
   position: absolute;
   inset: 0;
-}
-
-/* Leave room for the Collections heading with the sidebar expanded. */
-@media (max-width: 1100px) {
-  .shelf-tools:has(.wall-open:not([hidden])) .sort span:last-child { display: none; }
-  .shelf-tools:has(.wall-open:not([hidden])) .sort { padding: 0 8px; }
 }
 
 #wall {

@@ -10,7 +10,10 @@ articles in one place, opens them in a quiet reader, and lets you ask a model ab
 you are reading, using a subscription or key you already have.
 
 <p align="center">
-  <img src="docs/home-light.png" alt="Home in Inquisitive: the book to carry on with beside its cover, this week's reading against a daily goal, one of your highlights, what else you are reading, and what was added lately, with the collections in the sidebar" width="860">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
+    <img src="docs/home-light.png" alt="Home in Inquisitive with the sidebar collapsed: the book to carry on with standing between two others you have started, this week's reading against a daily goal, one of your highlights, and what was added lately. Around its centre panel the window is glass, and the desktop shows through" width="860">
+  </picture>
 </p>
 
 ## What it does
@@ -32,7 +35,10 @@ you are reading, using a subscription or key you already have.
   through your highlights. Chats are kept per book.
 
 <p align="center">
-  <img src="docs/library-light.png" alt="The Library in Inquisitive as a grid, showing books only: the cover of each book, and under it a ring showing how far you have read" width="860">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.png">
+    <img src="docs/library-light.png" alt="The Library in Inquisitive as a list with the sidebar collapsed: each row gives the title and author, the kind and length, the collection, when it was last read, and a ring showing how far you have read" width="860">
+  </picture>
 </p>
 
 ## The model is yours

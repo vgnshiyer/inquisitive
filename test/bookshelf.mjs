@@ -54,10 +54,10 @@ async function rows() {
   return found.map(({ x, start, end }) => [x + 6, top + (start + end) / 2]);
 }
 
-// Check the actual background behind the books against a Home panel beneath it.
+// Check the actual background behind the books against the panel Home stands on beneath it.
 async function matchesPanel() {
   await redraw();
-  const panel = await run(`getComputedStyle(document.querySelector('#library .tile.week')).backgroundColor.match(/[0-9]+/g).map(Number)`);
+  const panel = await run(`getComputedStyle(document.querySelector('#library')).backgroundColor.match(/[0-9]+/g).map(Number)`);
   const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 24, y: 100, width: 8, height: 8, scale: 1 } });
   return png(Buffer.from(data, 'base64')).at(4, 4).every((channel, i) => Math.abs(channel - panel[i]) < 3);
 }
@@ -325,16 +325,8 @@ try {
   await key('Escape');
   await redraw();
 
-  await run(`choose('collections', 'math')`);
-  await openShelf();
-  const single = await allSpines();
-  await key('Enter');
-  show('one book in collection', single && await title() === 'Gödel, Escher, Bach' && await run(`![...document.querySelectorAll('.wall-bar .seg')].some(el => el.offsetWidth)`));
-  await key('Escape');
-  await run(`document.querySelector('#wall #crumbs .step').focus()`);
-  await click('#wall #crumbs .step');
-  await run(`choose('collections', 'computing')`);
-  show('no books in collection', await run(`!document.querySelector('#wall') && document.querySelector('.wall-open').hidden`));
+  await tab('collections');
+  show('no bookshelf on Collections', await run(`!document.querySelector('.wall-open, .feature-stand')`));
   await tab('library');
   show('no bookshelf on Library', await run(`!document.querySelector('.wall-open, .feature-stand')`));
   await click('#shelf-body .card');

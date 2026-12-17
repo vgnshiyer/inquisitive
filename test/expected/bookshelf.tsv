@@ -35,8 +35,7 @@ reader returns to Home	true
 a press on the raised book resumes it	true
 enter selects first book	true
 second enter opens the selected book	true
-one book in collection	true
-no books in collection	true
+no bookshelf on Collections	true
 no bookshelf on Library	true
 ordinary reader returns to library	true
 current cover is blurred and dimmed behind the 3D book	true

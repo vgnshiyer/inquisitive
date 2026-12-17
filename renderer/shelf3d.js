@@ -9,9 +9,6 @@ const GAP = 28;
 const APART = 136;
 const FACE = DEEP * LENS / (LENS - OUT);
 const COVER = TALL * LENS / (LENS - OUT);
-// Home's tile looks through a shorter lens, so a raised book is seen a little wider there.
-const HOME_LENS = 2400;
-const FRONT = DEEP * HOME_LENS / (HOME_LENS - OUT);
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 // Break rows near equal shares of the total spine width. Try another row
@@ -190,7 +187,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
   const featureScale = () => {
     if (alone()) return Math.min(height / 810, width / 580);
     const spans = books.map((item) => thickness(item) + GAP);
-    const row = spans.reduce((sum, span) => sum + span, FRONT + GAP - Math.min(...spans));
+    const row = spans.reduce((sum, span) => sum + span, FACE + GAP - Math.min(...spans));
     return Math.min(height / 810, width / (row + 96));
   };
   function size() {
@@ -235,7 +232,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
 
   // Extend the lens for wide shelves and deep groups of moving books.
   function view(scale, travel = 0) {
-    lens = featured ? HOME_LENS : Math.max(LENS, width / scale * 2, travel * 8.5);
+    lens = Math.max(LENS, width / scale * 2, travel * 8.5);
     camera.position.z = lens;
     camera.far = lens + 1000;
     camera.fov = 2 * Math.atan(height / scale / 2 / lens) * 180 / Math.PI;
@@ -263,7 +260,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     const selected = books[index];
     focus = null;
     // Reserve the gap on the side of the spine where the jacket shows.
-    const space = (item) => item === selected ? (featured ? FRONT : FACE) : thickness(item);
+    const space = (item) => item === selected ? FACE : thickness(item);
     for (const [r, row] of rows.entries()) {
       const y = featured ? -9 : ((rows.length - 1) / 2 - r) * (TALL + APART);
       const extent = row.reduce((sum, item) => sum + space(item) + GAP, 0);
@@ -346,10 +343,10 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     for (const book of volumes.values()) {
       const { at, from, to, start, shadow } = book;
       const { group, thick, exposure } = book.binding;
-      // Keep the original three-quarter view on Home as the resting pose.
+      // A book alone on Home faces the front, as a raised book does on the bookshelf.
       if (alone()) {
         group.position.y = at.y;
-        group.rotation.set(.08 + pitch, -Math.PI / 2 + .44 + yaw, 0, 'XYZ');
+        group.rotation.set(pitch, -Math.PI / 2 + yaw, 0, 'XYZ');
         shadow.set(group, thick, lens, light, 1);
         continue;
       }
@@ -395,9 +392,7 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
         lift + carry + Math.cos(lean) * pivot + Math.cos(swivel) * pull / 2 - turn * thick / 2,
       );
       group.scale.setScalar(1 - turn * carry / lens);
-      // On Home the raised book rests in the same three-quarter view as a book alone there.
-      const rest = featured ? inspect : 0;
-      group.rotation.set(inspect * pitch + .08 * rest, angle + inspect * yaw + .44 * rest, 0, 'XYZ');
+      group.rotation.set(inspect * pitch, angle + inspect * yaw, 0, 'XYZ');
       if (tilt) group.rotateX(tilt);
       exposure.value = .62 + .38 * Math.max(turn + h, rise) - .25 * (raised - rise);
       book.binding.reveal.value = pull + DEEP * (turn + rise);
