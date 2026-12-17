@@ -4525,6 +4525,117 @@ body[data-view='highlights'] #library {
   color: var(--ink);
 }
 
+/* The welcome: a few steps, each with its words at the left (the dots that count the steps
+   over them, the buttons at the foot) and a picture of the thing at the right. The picture
+   is a piece of the window, set a little in from the left and the top and running off the
+   other two edges. One step has the ways to a model there in the picture's place. */
+.modal.welcome {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  width: min(720px, 100%);
+  min-height: 420px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.modal.welcome:focus {
+  outline: none;
+}
+
+.welcome-said {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 28px 24px;
+}
+
+/* The dots, and across from them the way out. (The row is as high as the dots: the word
+   stands across its middle, and the title under it stays where it was.) */
+.welcome-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 6px;
+  margin-bottom: 30px;
+}
+
+.welcome-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.welcome-skip {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 400 calc(var(--text-size) - 1px) / 1 var(--font);
+  font-variation-settings: normal;
+  transition: color 0.2s ease;
+}
+
+.welcome-skip:hover {
+  color: var(--ink);
+}
+
+.welcome-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: background-color 0.2s ease;
+}
+
+.welcome-dots .on {
+  background: var(--ink);
+}
+
+.welcome-words {
+  margin: 10px 0 0;
+  color: var(--soft);
+  line-height: 1.55;
+}
+
+.welcome-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.welcome-foot .set-button,
+.welcome-foot .fill {
+  font-size: calc(var(--text-size) - 1px);
+}
+
+.welcome-side {
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid var(--rule);
+  background: var(--ground);
+}
+
+.welcome-picture img {
+  position: absolute;
+  top: 44px;
+  left: 36px;
+  width: 480px;
+  height: 480px;
+  border-radius: 10px 0 0;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 12px 32px rgb(0 0 0 / 14%);
+}
+
+.welcome-side.minds {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 28px;
+}
+
+.welcome-held {
+  color: var(--muted);
+  font-size: calc(var(--text-size) - 1px);
+}
+
 /* What's new: what changed in each version, in one dialog, the newest first. The list
    scrolls under the title, out to the dialog's own edges. */
 .modal.news {

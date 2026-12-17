@@ -60,7 +60,7 @@ const SORTS = [
 const sortOf = (id) => SORTS.flatMap(([, orders]) => orders).find(([key]) => key === id);
 
 const RECENT = 4; // how many lines a list under Home's tiles shows at the least (it shows as many as fit the window)
-const MORE = 2; // how many started books stand on Home beside the one to carry on with: one at either side of it
+const MORE = 2; // how many started books stand on Home after the one to carry on with
 const STALE = 30; // days unopened after which a started item leaves Home (it stays in Library)
 const NEAR = 0.8; // how far through a thing is close to finishing
 
@@ -1309,9 +1309,8 @@ function leadTile(item, featured = false) {
 function featureTile(lead, more) {
   const made = el('section', 'tile wide tall feature');
   const stand = el('div', 'feature-stand');
-  // The book to carry on with stands in the middle, the others on either side of it by turns.
-  const books = [lead];
-  more.forEach((item, i) => (i % 2 ? books.push(item) : books.unshift(item)));
+  // The book to carry on with stands first, the others after it.
+  const books = [lead, ...more];
   let up = lead;
   let said = leadTile(lead, true);
   const name = () => stand.setAttribute('aria-label', 'Inspect ' + up.title + '. Drag or use the arrow keys to rotate. Escape resets the view.');
@@ -6733,7 +6732,7 @@ window.api.connections.view(true).then((now) => {
 /** Takes what is now connected, and brings Settings and the chat into line with it. */
 function relinked(now) {
   linked = now;
-  if (tab.settings && !open) settled?.();
+  mindsChanged();
   drawChatModel();
   return now;
 }
@@ -6766,6 +6765,46 @@ function drawChatModel() {
 $('chat-model').addEventListener('click', () => pickModel($('chat-model'), $('chat-form')));
 /** Asks again what is connected; with `look`, this Mac is looked over for Claude Code first. */
 const relink = (look) => window.api.connections[look ? 'look' : 'view']().then(relinked);
+
+let welcomeSync = null; // brings the welcome's connections into line with what is connected, while it shows them
+/** What is connected has changed, or may have: Settings and the welcome are brought into line. */
+function mindsChanged() {
+  if (tab.settings && !open) settled?.();
+  welcomeSync?.();
+}
+/** What a sign-in to ChatGPT came to. */
+function mindHeard(now) {
+  if (now.why) window.api.library.notify(now.why);
+  helper = now.why || now.none ? { ...helper, waiting: false } : now;
+  proven = false;
+  mindsChanged();
+  relink(); // (what is connected, and so the model in use, may have changed with it)
+}
+/** Begins a sign-in to ChatGPT, one way or the other. */
+const mindSignIn = (way) => () => {
+  helper = { ...helper, waiting: true };
+  mindsChanged();
+  window.api.assistant.signIn(way).then(mindHeard);
+};
+/** Gives a sign-in up: shown at once; the sign-in itself is told to stop behind it. */
+function mindCancel() {
+  helper = { ...helper, waiting: false };
+  window.api.assistant.cancel();
+  mindsChanged();
+}
+/** Where Claude Code stands, in a word or two; nothing when it is held and well. */
+const mindState = (p) => (p.api || p.id === 'chatgpt' ? '' : p.installed === undefined ? (p.connected ? '' : 'Checking…') : !p.installed ? 'Not installed' : !p.signedIn ? 'Not signed in' : p.connected ? '' : 'Ready');
+/** What a connection is, in a line. */
+const mindLine = (p) =>
+  p.id === 'chatgpt'
+    ? helper?.waiting
+      ? 'Finish signing in in your browser.'
+      : helper?.signedIn
+        ? helper.email
+        : 'Sign in to ask about what you read.'
+    : p.api
+      ? `${p.models[0]?.name || p.model}, ${p.local ? 'on this Mac' : p.hasKey ? 'with your API key' : `at ${p.host}`}.`
+      : `${p.name} subscription`;
 
 /** A button as Settings has them: a pill (or, as `fill`, the one that goes ahead). */
 function pill(name, run, className = 'set-button') {
@@ -7124,38 +7163,17 @@ function settings() {
   // connections.js for the rest and for the choice). As in Storm: a connection not yet held
   // has a Connect button; a held one a switch, to use it or rest it, and a menu to connect it
   // again or let it go. Under them the default model, and how much it thinks.
-  const refresh = () => tab.settings && !open && settled?.();
-  const heard = (now) => {
-    if (now.why) window.api.library.notify(now.why);
-    helper = now.why || now.none ? { ...helper, waiting: false } : now;
-    proven = false;
-    refresh();
-    relink(); // (what is connected, and so the model in use, may have changed with it)
-  };
-  const begin = (way) => () => {
-    helper = { ...helper, waiting: true };
-    refresh();
-    window.api.assistant.signIn(way).then(heard);
-  };
+  const refresh = mindsChanged;
+  const heard = mindHeard;
+  const begin = mindSignIn;
   const leave = () => window.api.assistant.signOut().then((now) => {
     heard(now);
     if (now.confirmed === false) window.api.library.notify('You are signed out here. ChatGPT did not confirm it, so to be sure, disconnect Inquisitive in ChatGPT’s settings, under Security and login.');
   });
   const drop = (id) => () => window.api.connections.disconnect(id).then(relinked);
 
-  /** Where Claude Code stands, in a word or two; nothing when it is held and well. */
-  const stateOf = (p) => (p.api || p.id === 'chatgpt' ? '' : p.installed === undefined ? (p.connected ? '' : 'Checking…') : !p.installed ? 'Not installed' : !p.signedIn ? 'Not signed in' : p.connected ? '' : 'Ready');
-  /** What a connection is, in a line. */
-  const said = (p) =>
-    p.id === 'chatgpt'
-      ? helper?.waiting
-        ? 'Finish signing in in your browser.'
-        : helper?.signedIn
-          ? helper.email
-          : 'Sign in to ask about what you read.'
-      : p.api
-        ? `${p.models[0]?.name || p.model}, ${p.local ? 'on this Mac' : p.hasKey ? 'with your API key' : `at ${p.host}`}.`
-        : `${p.name} subscription`;
+  const stateOf = mindState;
+  const said = mindLine;
   /** What the menu of a held connection offers. */
   const more = (p) =>
     p.id === 'chatgpt'
@@ -7185,12 +7203,7 @@ function settings() {
       connections.replaceChildren(
         ...all.map((p) => {
           if (p.id === 'chatgpt' && helper?.waiting) {
-            // Giving up is shown at once; the sign-in itself is told to stop behind it.
-            return plain(p.name, said(p), pill('Cancel', () => {
-              helper = { ...helper, waiting: false };
-              window.api.assistant.cancel();
-              refresh();
-            }));
+            return plain(p.name, said(p), pill('Cancel', mindCancel));
           }
           const state = stateOf(p) && el('span', 'set-state', stateOf(p));
           if (!p.connected) {
@@ -7314,7 +7327,10 @@ function settings() {
   const news = el('button', 'set-news', 'What\u2019s new');
   news.type = 'button';
   news.addEventListener('click', showNews);
-  foot.append('inquisitive', el('span', 'star', '*'), el('span', 'version', about?.version ?? ''), news);
+  const tour = el('button', 'set-news', 'Welcome');
+  tour.type = 'button';
+  tour.addEventListener('click', () => showWelcome());
+  foot.append('inquisitive', el('span', 'star', '*'), el('span', 'version', about?.version ?? ''), news, tour);
 
   const page = el('div', 'settings');
   page.append(
@@ -7398,6 +7414,126 @@ async function showNews() {
   form.addEventListener('submit', (e) => e.preventDefault());
   openDialog(form);
   list.focus();
+}
+
+// ---------- the welcome ----------
+// Shown once, the first time the app opens on a library with nothing in it, and again from
+// the foot of Settings: a few steps, each a line or two beside a picture of the thing it
+// tells of. One step has no picture: in its place are the ways to a model, as Settings has
+// them, so that one can be connected there and then.
+const WELCOME = [
+  { title: 'Welcome to Inquisitive', words: 'A quiet place for the books, PDFs and articles you read.', picture: 'home' },
+  { title: 'Add what you read', words: 'Bring in an EPUB or a PDF, or save an article from its web address.', picture: 'add' },
+  { title: 'Connect a model', words: 'Use the subscription you already have. You can also do this later, in Settings → Intelligence.' },
+  { title: 'Look things up as you read', words: 'Select a word or a line to understand it in the context of the text around it. You can also highlight it or write a note beside it.', picture: 'look' },
+  { title: 'Ask about what you read', words: 'Open the chat beside the page. It can read the book, search it and go through your highlights.', picture: 'chat' },
+];
+
+/** The picture of a step: the light one or the dark one, as the app is. */
+function welcomePicture(name) {
+  const made = el('picture', 'welcome-picture');
+  const dark = el('source');
+  dark.media = '(prefers-color-scheme: dark)';
+  dark.srcset = `welcome/${name}-dark.png`;
+  const light = el('img');
+  light.src = `welcome/${name}-light.png`;
+  light.alt = '';
+  made.append(dark, light);
+  return made;
+}
+
+/** The ways to a model, each with what it is and a button to connect it; one that is held
+    says so. (Settings has the rest: resting one, letting it go, the model in use.) */
+function welcomeMinds() {
+  const list = el('div', 'welcome-minds set-rows');
+  // A dialog that connects takes this one's place; when it closes, the welcome is back at this step.
+  const aside = (opens) => () => {
+    opens();
+    const mine = dialog;
+    if (!mine) return;
+    const { shut } = mine;
+    mine.shut = () => {
+      shut?.();
+      setTimeout(() => dialog || showWelcome(WELCOME.findIndex((step) => !step.picture)));
+    };
+  };
+  const row = (name, line, ...controls) => {
+    const made = el('div', 'set-row');
+    const control = el('div', 'set-buttons');
+    control.append(...controls.filter(Boolean));
+    made.append(el('div', 'set-name', name), el('div', 'set-more', line), control);
+    return made;
+  };
+  welcomeSync = () => {
+    // (ChatGPT is as the sign-in says, which is known the moment it changes.)
+    const all = (linked?.providers ?? []).map((p) => (p.id === 'chatgpt' ? { ...p, connected: Boolean(helper?.signedIn) } : p));
+    list.replaceChildren(
+      ...all.map((p) => {
+        if (p.id === 'chatgpt' && helper?.waiting) return row(p.name, mindLine(p), pill('Cancel', mindCancel));
+        if (p.connected) return row(p.name, mindLine(p), el('span', 'welcome-held', 'Connected'));
+        const state = mindState(p) && el('span', 'set-state', mindState(p));
+        return row(p.name, mindLine(p), state, pill('Connect', p.id === 'chatgpt' ? mindSignIn('plan') : aside(() => connectClaude())));
+      }),
+      row('Another model', 'With an API key, or running on this Mac.', pill('Add', aside(() => addModel()))),
+    );
+  };
+  welcomeSync();
+  relink(true); // (this Mac is looked over for Claude Code, as when Settings is opened)
+  return list;
+}
+
+/** Opens the welcome, at its first step unless told another. */
+function showWelcome(at = 0) {
+  localStorage.setItem('welcomed', '1');
+  const form = el('form', 'modal welcome');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-labelledby', 'welcome-title');
+  const dots = el('div', 'welcome-dots');
+  dots.setAttribute('aria-hidden', 'true');
+  dots.append(...WELCOME.map(() => el('span')));
+  const title = el('h2', 'modal-title');
+  title.id = 'welcome-title';
+  const words = el('p', 'welcome-words');
+  const next = pill('', () => go(at + 1), 'fill');
+  const back = pill('Back', () => go(at - 1));
+  const foot = el('div', 'welcome-foot');
+  foot.append(next, back);
+  // Over the words, across from the dots: the way out without going through the steps.
+  const skip = el('button', 'welcome-skip', 'Skip');
+  skip.type = 'button';
+  skip.addEventListener('click', () => closeDialog());
+  const top = el('div', 'welcome-top');
+  top.append(dots, skip);
+  const said = el('div', 'welcome-said');
+  said.append(top, title, words, foot);
+  const side = el('div', 'welcome-side');
+  form.append(said, side);
+  const go = (to, still) => {
+    if (to >= WELCOME.length) return closeDialog();
+    at = to;
+    const step = WELCOME[at];
+    [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === at));
+    title.textContent = step.title;
+    words.textContent = step.words;
+    next.textContent = at === WELCOME.length - 1 ? 'Done' : 'Next';
+    back.hidden = !at;
+    skip.hidden = at === WELCOME.length - 1; // (the last step's button is the way out)
+    welcomeSync = null;
+    side.classList.toggle('minds', !step.picture);
+    side.replaceChildren(step.picture ? welcomePicture(step.picture) : welcomeMinds());
+    if (!still && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const part of [title, words, side.firstChild]) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease' });
+    }
+    if (document.activeElement?.hidden) form.focus(); // (Back or Skip has gone from under the hand that pressed it)
+  };
+  form.addEventListener('submit', (e) => e.preventDefault());
+  // The dialog itself is in hand as it opens, so that Return goes on; no button is ringed until Tab reaches one.
+  form.tabIndex = -1;
+  form.addEventListener('keydown', (e) => e.target === form && e.key === 'Enter' && (e.preventDefault(), go(at + 1)));
+  openDialog(form, false, () => (welcomeSync = null));
+  go(at, true);
+  form.focus();
 }
 
 let updateTo = ''; // the newer version there is, if there is one
@@ -7522,4 +7658,13 @@ document.addEventListener('click', (e) => {
   drawRail();
   drawShelf();
   drawCrumbs();
+  // The first time, on a library with nothing in it, the app says what it is for: once the
+  // opening has uncovered the window. (A test run goes without, as it goes without the opening.)
+  if (library && !library.unreadable && !items.length && !localStorage.getItem('welcomed') && !new URLSearchParams(location.search).has('quiet')) {
+    // (The opening is watched for leaving, not listened to: it may be on its way out already,
+    // or give up without a word in a window that draws no frames.)
+    const opening = document.getElementById('opening');
+    if (!opening) showWelcome();
+    else new MutationObserver((changes, watch) => opening.isConnected || (watch.disconnect(), setTimeout(showWelcome, 200))).observe(opening.parentNode, { childList: true });
+  }
 });
