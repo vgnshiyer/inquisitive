@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.19 - 2026-12-17
+
+A welcome for a new library.
+
+- Welcome: the first time the app opens on a library with nothing in it, a short welcome says what the app is for, in five steps: Home, adding what you read, connecting a model, looking things up and the chat. Each step has a picture of the thing; the third has the sign-in itself, so a subscription you already have can be connected there and then. Skip leaves it at any step, and "Welcome" at the foot of Settings opens it again.
+- Home: the book to carry on with stands first, with up to two others you have started after it.
+
 ## 0.2.18 - 2026-12-17
 
 A window of glass, and a calmer Home.
