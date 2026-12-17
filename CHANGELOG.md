@@ -2,6 +2,15 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.17 - 2026-12-16
+
+A quieter window: the sidebar stands on the window itself, and a page stays where it is while what is on it scrolls.
+
+- Pages: Library, Finished, Collections and Settings are each one panel that stays in its place under the top bar. What is on it scrolls inside it, where the whole page used to slide up under the bar. Home is as it was.
+- Sidebar: it has no panel of its own now and stands on the window's ground.
+- Sidebar: the button that opens it is filled while the sidebar is open, and an outline while it is closed.
+- Dark: new colours. The window is a shade lighter than the pages that stand on it, where it used to be the darker of the two, and the words are a little brighter.
+
 ## 0.2.16 - 2026-12-16
 
 The books you are reading stand together on Home.
