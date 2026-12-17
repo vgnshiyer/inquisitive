@@ -2,6 +2,19 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.18 - 2026-12-17
+
+A window of glass, and a calmer Home.
+
+- Window: on the Mac the window is glass around the panel in the middle. What is behind the window shows through the sidebar and the top bar, blurred; the panel, and a page you are reading, stay solid.
+- Home: it is one panel that stays in its place, as the other pages are. "Continue reading", this week and one of your highlights stand in it with no boxes of their own: a thin line parts this week from the highlight, and another runs above "Recently added".
+- Home: the book to carry on with stands in the middle, with up to two others you have started on either side of it, and it faces the front as a book raised on the bookshelf does.
+- Top bar: Add is a button with its name on it, at the far right, and search stands to its left.
+- Sidebar: new icons for the button that opens it, whose left side is filled while the sidebar is open, and for Finished.
+- Collections: the button for the bookshelf is gone from this page. The bookshelf opens from Home and holds every book.
+- Dark: the colours are a little warmer, and in the sidebar the names and icons are quieter until you choose one.
+- The panel in the middle has a faint edge, light and dark.
+
 ## 0.2.17 - 2026-12-16
 
 A quieter window: the sidebar stands on the window itself, and a page stays where it is while what is on it scrolls.
