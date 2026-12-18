@@ -2,6 +2,12 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.20 - 2026-12-17
+
+The window is solid again.
+
+- Window: the glass around the panel in the middle is gone. The sidebar and the top bar stand on the window's own ground, light and dark, and nothing behind the window shows through.
+
 ## 0.2.19 - 2026-12-17
 
 A welcome for a new library.
