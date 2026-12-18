@@ -2,6 +2,15 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.21 - 2026-12-17
+
+The boxes are back.
+
+- Sidebar: it stands in a box of its own again, beside the page.
+- Home: "Continue reading", this week, your highlight and "Recently added" each have a box of their own again, in place of one panel parted by thin lines. The last box ends level with the foot of the sidebar.
+- Dark: the colours are as they were before 0.2.18: a darker ground with lighter boxes on it, and in the sidebar the icons are as bright as their names.
+- The panel in the middle has no edge drawn around it.
+
 ## 0.2.20 - 2026-12-17
 
 The window is solid again.
