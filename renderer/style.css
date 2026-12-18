@@ -279,18 +279,6 @@ body[data-screen='library'] {
   --rule: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-/* Glass (main.js): the ground is thinned, so that what is behind the window shows through
-   it, blurred by macOS. The centre panel on it stays solid. */
-:root[data-glass] body[data-screen='library'] {
-  background: color-mix(in srgb, var(--ground) var(--glass-ground, 58%), transparent);
-}
-
-/* (The mist over the top bar would lay the ground on again there; with the panel fixed under
-   the bar it has nothing to veil, but on the sheet of highlights.) */
-:root[data-glass] body[data-screen='library']:not([data-view='highlights']) #mist {
-  display: none;
-}
-
 button {
   font: inherit;
   letter-spacing: inherit;

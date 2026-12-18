@@ -94,8 +94,6 @@ const daysSince = (time) => Math.round((new Date().setHours(0, 0, 0, 0) - new Da
 // arrive a moment after the window opens (see the foot of this file) and are kept as they
 // change (save).
 const SAMPLING = new URLSearchParams(location.search).has('sample');
-// (The window is glass, but in a run off the screen: see main.js.)
-if (new URLSearchParams(location.search).has('glass')) document.documentElement.dataset.glass = '';
 const past = (days) => (days == null ? undefined : Date.now() - days * DAY);
 let items = SAMPLING ? SAMPLE.map((item) => ({ ...item, added: past(item.added), opened: past(item.opened), finished: past(item.finished) })) : [];
 if (!SAMPLING) collections.length = 0;

@@ -12,10 +12,6 @@ const connections = require('./connections.js');
 // A test run can keep its window off the screen (INQUISITIVE_HEADLESS=1), so it does not get
 // in the way of whoever is at the Mac.
 const headless = Boolean(process.env.INQUISITIVE_HEADLESS);
-// The window is glass: what is behind it shows through, blurred by macOS, wherever the page
-// leaves it clear, which is everywhere but the centre panel (and the page being read). A
-// run off the screen has a solid window, so that what it captures is the page's own colours.
-const glass = process.platform === 'darwin' && !headless;
 // Such a run keeps its own data too, apart from the app's.
 if (headless) app.setPath('userData', path.join(app.getPath('temp'), 'inquisitive-test'));
 
@@ -49,8 +45,7 @@ function createWindow() {
     // The window draws its own top bar, beside the window buttons.
     titleBarStyle: 'hidden',
     trafficLightPosition: LIGHTS,
-    backgroundColor: glass ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#151513' : '#e6e6e4', // --ground in style.css
-    ...(glass ? { vibrancy: 'under-window', visualEffectState: 'active' } : {}),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151513' : '#e6e6e4', // --ground in style.css
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -62,7 +57,6 @@ function createWindow() {
   // keeps nothing: for working on how the app looks.
   const query = {};
   if (process.env.INQUISITIVE_SAMPLE) query.sample = '1';
-  if (glass) query.glass = '1';
   // A test run (off-screen, or with a library of its own) goes without the opening, so
   // nothing has to wait for it; INQUISITIVE_OPENING=1 keeps it, for testing the opening.
   if ((headless || process.env.INQUISITIVE_LIBRARY) && !process.env.INQUISITIVE_OPENING) query.quiet = '1';

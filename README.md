@@ -12,7 +12,7 @@ you are reading, using a subscription or key you already have.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
-    <img src="docs/home-light.png" alt="Home in Inquisitive with the sidebar collapsed: the book to carry on with standing between two others you have started, this week's reading against a daily goal, one of your highlights, and what was added lately. Around its centre panel the window is glass, and the desktop shows through" width="860">
+    <img src="docs/home-light.png" alt="Home in Inquisitive with the sidebar collapsed: the book to carry on with standing first, with two others you have started after it, this week's reading against a daily goal, one of your highlights, and what was added lately" width="860">
   </picture>
 </p>
 
