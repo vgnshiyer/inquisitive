@@ -10,19 +10,18 @@
 @property --leaf-opacity { syntax: '<number>'; inherits: true; initial-value: 1; }
 /* The rail's width is a length in its own right for the same reason: the rail and the page
    beside it both read it as it changes, so they move as one. */
-@property --rail-width { syntax: '<length>'; inherits: true; initial-value: 40px; }
+@property --rail-width { syntax: '<length>'; inherits: true; initial-value: 56px; }
 
 :root {
   /* Colours: cream paper and a brown ink. Everything else is mixed from these. */
   --paper: #efede8;
   --ink: #40332a;
-  /* The library's window is not one paper but two: a ground, which the sidebar stands on,
-     and on it the panels (a page, Home's tiles), each a step lighter (in the dark, darker). It has an ink of its own too, a
+  /* The library's window is not one paper but two: a ground, and on it the panels (the
+     sidebar, a page, Home's tiles), each a step lighter. It has an ink of its own too, a
      graphite, and a quieter one for its quieter text. What is read is on the paper, in the
      paper's ink. */
   --ground: #e6e6e4;
   --panel: #fafaf9;
-  --panel-edge: #dededc; /* a faint line around the centre panel: a step darker than the ground here, a step lighter in the dark */
   --library-ink: #1f1f21;
   --library-soft: #66676b;
   /* How much ink goes into each of those. The amounts differ from paper to paper (below), so
@@ -64,7 +63,7 @@
   --title-weight: 500; /* headings and titles */
   --card-radius: 14px;
   --panel-radius: 16px; /* a panel's corners */
-  --gap: 8px; /* between one panel and the next, and between a panel and the window's edge */
+  --gap: 10px; /* between one panel and the next, and between a panel and the window's edge */
   --row: 46px; /* how tall a line of a list is */
   --card-wash: 7%; /* how much of its collection's colour a card in a grid takes: a hint of it */
   --rule-width: 1px; /* how thick a band's rule is */
@@ -88,17 +87,10 @@
   :root {
     --paper: #1a1a1a;
     --ink: #ebebeb;
-    --ground: #151513;
-    /* The sidebar's own, on that ground: its names (lighter than the quiet ink elsewhere),
-       its icons where you are not (dimmer than their names), and the ground of a tab that
-       is pointed at or is the one you are in. */
-    --rail-ink: #c5c5c3;
-    --rail-icon: #6b6b69;
-    --rail-fill: #222220;
-    --panel-edge: #181818; /* a faint line around the centre panel, a step lighter than the ground */
-    --panel: #0e0e0e; /* in the dark a panel is a step darker than the ground, not lighter */
-    --library-ink: #f3f3f3;
-    --library-soft: #ababab;
+    --ground: #121212;
+    --panel: #1e1e1e;
+    --library-ink: #ebebeb;
+    --library-soft: #b3b3b3;
     --card-wash: 5%;
     --soft-mix: 66%;
     --muted-mix: 44%;
@@ -508,24 +500,25 @@ body[data-view='settings'] #library-tools {
   gap: 4px;
   width: var(--rail-width);
   min-height: 0;
-  margin: 0 0 var(--gap) var(--rail-gap); /* clear of the window's edge, as the panels are */
-  padding: 6px 2px 10px; /* a tab's ground stops 10px short of the window's edge and of the page: the gap, and this */
+  margin: 0 0 var(--gap) var(--rail-gap); /* a panel on the ground, clear of the window's edge */
+  padding: 6px 10px 10px; /* as much under its last tab as beside it */
   overflow: hidden;
   border-radius: var(--panel-radius);
-  --paper: var(--ground); /* it stands on the ground itself, with no panel of its own */
+  background: var(--panel);
+  --paper: var(--panel); /* (what is drawn in the paper's colour on it is in its own) */
   transition: padding var(--slide), opacity var(--slide), visibility 0s;
 }
 
 /* How wide the rail is: slim, wide, or (while reading) not there. It changes by degrees, and
    the page reads it too, to keep clear of the rail. */
 body {
-  --rail-width: 40px;
+  --rail-width: 56px;
   --rail-gap: var(--gap); /* between the rail and the window's left edge */
   transition: --rail-width var(--slide);
 }
 
 body[data-rail='wide'] {
-  --rail-width: 184px;
+  --rail-width: 200px;
 }
 
 body[data-screen='reading'] {
@@ -555,7 +548,7 @@ body[data-screen='reading'] #rail {
   border: 0;
   border-radius: 10px; /* a box with rounded corners, as a line of a list is; slim, the tab is as wide as it is tall, so a square */
   background: transparent;
-  color: var(--rail-ink, var(--soft));
+  color: var(--soft);
   text-align: left;
   white-space: nowrap;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -575,7 +568,7 @@ body[data-rail='wide'] .tab-name {
 }
 
 .tab:not(:disabled):hover {
-  background: var(--rail-fill, var(--hover));
+  background: var(--hover);
   color: var(--ink);
 }
 
@@ -661,7 +654,7 @@ body[data-rail='wide'] #rail-fold {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--rail-ink, var(--soft));
+  color: var(--soft);
   text-align: left;
   white-space: nowrap;
   touch-action: none;
@@ -776,23 +769,9 @@ body.dragging .rail-shelf:not(.ghost) .rail-shelf-grip {
 /* The tab you are in: its icon is the filled one, its name is darker and heavier, and it
    keeps the ground that a tab pointed at has. */
 .tab[aria-current='true'] {
-  background: var(--rail-fill, var(--hover));
+  background: var(--hover);
   color: var(--ink);
   font-weight: 500;
-}
-
-/* In the dark a tab's icon is dimmer than its name, until the tab is pointed at or is the
-   one you are in: then it is the ink, as the name is. */
-@media (prefers-color-scheme: dark) {
-  .tab .icon {
-    background: var(--rail-icon);
-    transition: background-color 0.2s ease;
-  }
-
-  .tab:not(:disabled):hover .icon,
-  .tab[aria-current='true'] .icon {
-    background: var(--ink);
-  }
 }
 
 /* Every icon is one of Solar's (renderer/icons), drawn at 22px, with a line a little
@@ -1023,27 +1002,27 @@ body > main[hidden] {
   --paper: var(--panel); /* (what is drawn in the paper's colour on it is in its own) */
 }
 
-/* A page is one panel that stays where it is: under the bar, clear of the sidebar and of
-   the window's edge, with what is on it scrolling inside it. So it is the library itself
-   that is the panel, and the page fills it. (The sheet of highlights still runs under the
-   bar.) Home is such a panel too: its parts are sections of it, with hairlines between. */
+/* Home is no one panel: its greeting stands on the ground, and under it are its tiles. */
 body[data-view='home'] .shelf {
-  --home-room: calc(100vh - 142px - var(--gap)); /* what the panel has under the greeting */
-  padding-bottom: 20px;
+  min-height: 0;
+  padding: 0;
+  background: none;
 }
 
-body:not([data-view='highlights']) #library {
+/* Every other page is one panel that stays where it is: under the bar, clear of the sidebar
+   and of the window's edge, with what is on it scrolling inside it. So there it is the
+   library itself that is the panel, and the page fills it. (Home, and the sheet of
+   highlights, still run under the bar.) */
+body:not([data-view='home'], [data-view='highlights']) #library {
   grid-row: 2;
   margin: 0 var(--gap) var(--gap);
   padding-top: 0;
   scroll-padding-top: 0;
   border-radius: var(--panel-radius);
   background: var(--panel);
-  outline: 1px solid var(--panel-edge); /* (drawn inside its edge, over what scrolls in it, and taking no room) */
-  outline-offset: -1px;
 }
 
-body:not([data-view='highlights']) .shelf {
+body:not([data-view='home'], [data-view='highlights']) .shelf {
   min-height: 100%;
   margin: 0;
   border-radius: 0;
@@ -1058,6 +1037,10 @@ body:not([data-view='highlights']) .shelf {
   column-gap: 24px;
   min-height: 36px;
   margin: 0 0 18px;
+}
+
+body[data-view='home'] #shelf-head {
+  margin: 4px 10px 12px;
 }
 
 #heading {
@@ -1091,16 +1074,14 @@ body:not([data-view='highlights']) .shelf {
 }
 
 /* ---------- Home's tiles ---------- */
-/* Each part of Home takes either half the page or its full width. It stands on the page's
-   panel with room round what is in it, and has no ground or edge of its own. (But what you
-   are reading, which keeps the ground made of its cover: see .card.lead and .feature.) */
+/* Each panel on Home takes either half the page or its full width. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(176px, 1fr); /* (they share the window's height) */
   grid-auto-flow: dense;
-  gap: 12px;
-  min-height: var(--home-room);
+  gap: var(--gap);
+  min-height: calc(100vh - 44px - 52px - var(--gap));
 }
 
 .tile {
@@ -1109,33 +1090,11 @@ body:not([data-view='highlights']) .shelf {
   min-width: 0;
   padding: 18px 20px 16px;
   border: 0;
-  border-radius: 12px;
-  background: none;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
   --paper: var(--panel);
   color: inherit;
   text-align: left;
-}
-
-/* A hairline parts the highlight from the week over it, and the list from what is over
-   it: in the gap between them, and as wide as the boxes, their padding included. */
-.tiles > :is(.lead, .feature) ~ .recall,
-.tiles-rest > .tile {
-  position: relative;
-}
-
-.tiles > :is(.lead, .feature) ~ .recall::before,
-.tiles-rest > .tile::before {
-  content: '';
-  position: absolute;
-  top: -6.5px;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--rule);
-}
-
-.tiles-rest > .tile:first-child::before {
-  top: -13.5px;
 }
 
 .tile.wide {
@@ -1161,8 +1120,8 @@ body:not([data-view='highlights']) .shelf {
 .tiles-page {
   display: flex;
   flex-direction: column;
-  gap: 48px; /* (room for the line over the list, as far from what is over it as from the list's own heading) */
-  min-height: var(--home-room);
+  gap: var(--gap);
+  min-height: calc(100vh - 44px - 52px - var(--gap));
 }
 
 .tiles-page > .tiles {
@@ -1175,15 +1134,11 @@ body:not([data-view='highlights']) .shelf {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--gap);
 }
 
-/* (A list under the tiles has no padding at its sides: its name and lines begin and end
-   where the line over it does.) */
 .tiles-rest > .tile {
   flex: none;
-  padding-right: 0;
-  padding-left: 0;
 }
 
 .tiles-rest > .tile:last-child {
@@ -1389,7 +1344,7 @@ body:not([data-view='highlights']) .shelf {
   height: auto;
   margin: 0;
   padding: 24px 26px 22px;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   background: var(--tile);
   color: var(--on);
   transition: background-color 0.3s ease;
@@ -1603,8 +1558,6 @@ body:not([data-view='highlights']) .shelf {
   grid-template-rows: minmax(0, 1fr) 56px;
   overflow: hidden;
   padding: 0;
-  border: 0;
-  border-radius: 12px;
   background: linear-gradient(115deg, color-mix(in srgb, var(--warm) 60%, var(--panel)), var(--warm));
 }
 
@@ -1616,7 +1569,7 @@ body:not([data-view='highlights']) .shelf {
   height: auto;
   margin: 0;
   padding: 24px var(--inset) 22px;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   background: none;
 }
 
@@ -1637,8 +1590,10 @@ body:not([data-view='highlights']) .shelf {
 
 /* Home, while the library has nothing in it: the one panel, with the line and the button. */
 .home-empty {
-  min-height: var(--home-room);
+  min-height: calc(100vh - 44px - 52px - var(--gap));
   padding: 0 40px 64px;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
   --paper: var(--panel);
 }
 

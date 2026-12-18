@@ -54,10 +54,10 @@ async function rows() {
   return found.map(({ x, start, end }) => [x + 6, top + (start + end) / 2]);
 }
 
-// Check the actual background behind the books against the panel Home stands on beneath it.
+// Check the actual background behind the books against a Home panel beneath it.
 async function matchesPanel() {
   await redraw();
-  const panel = await run(`getComputedStyle(document.querySelector('#library')).backgroundColor.match(/[0-9]+/g).map(Number)`);
+  const panel = await run(`getComputedStyle(document.querySelector('#library .tile.week')).backgroundColor.match(/[0-9]+/g).map(Number)`);
   const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 24, y: 100, width: 8, height: 8, scale: 1 } });
   return png(Buffer.from(data, 'base64')).at(4, 4).every((channel, i) => Math.abs(channel - panel[i]) < 3);
 }
