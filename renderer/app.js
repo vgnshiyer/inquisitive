@@ -7385,13 +7385,15 @@ async function showNews() {
 // Shown once, the first time the app opens on a library with nothing in it, and again from
 // the foot of Settings: a few steps, each a line or two beside a picture of the thing it
 // tells of. One step has no picture: in its place are the ways to a model, as Settings has
-// them, so that one can be connected there and then.
+// them, so that one can be connected there and then. A step whose picture plays shows the
+// thing being done, as the app does it: it plays through once, and a small button in the
+// corner plays it again.
 const WELCOME = [
   { title: 'Welcome to Inquisitive', words: 'A quiet place for the books, PDFs and articles you read.', picture: 'home' },
   { title: 'Add what you read', words: 'Bring in an EPUB or a PDF, or save an article from its web address.', picture: 'add' },
   { title: 'Connect a model', words: 'Use the subscription you already have. You can also do this later, in Settings → Intelligence.' },
-  { title: 'Look things up as you read', words: 'Select a word or a line to understand it in the context of the text around it. You can also highlight it or write a note beside it.', picture: 'look' },
-  { title: 'Ask about what you read', words: 'Open the chat beside the page. It can read the book, search it and go through your highlights.', picture: 'chat' },
+  { title: 'Look things up as you read', words: 'Select a word or a line to understand it in the context of the text around it. You can also highlight it or write a note beside it.', picture: 'look', plays: true },
+  { title: 'Ask about what you read', words: 'Open the chat beside the page. It can read the book, search it and go through your highlights.', picture: 'chat', plays: true },
 ];
 
 /** The picture of a step: the light one or the dark one, as the app is. */
@@ -7404,6 +7406,106 @@ function welcomePicture(name) {
   light.src = `welcome/${name}-light.png`;
   light.alt = '';
   made.append(dark, light);
+  return made;
+}
+
+/** A step's picture that plays. It is made of pictures of the app itself, each taken as the
+    thing was done there, with where its pieces lie (welcome/films.js): the words are
+    selected across, the row of tools comes up, and what the model says comes a word at a
+    time behind the asterisk, as it does in the app. The pictures hold all the words; what
+    has not yet come is covered, in the colour it stands on. It plays once; when it has
+    ended, the button that plays it again comes up. (Where motion is to be spared, it
+    stands as it ends.) */
+function welcomeFilm(name) {
+  const film = WELCOME_FILMS[name];
+  const made = el('div', 'welcome-film');
+  const stage = el('div', 'welcome-stage');
+  const piece = (file, box) => {
+    const part = welcomePicture(`${name}-${file}`);
+    part.className = 'welcome-piece';
+    if (box) Object.assign(part.lastChild.style, { left: box[0] + 'px', top: box[1] + 'px', width: box[2] + 'px', height: box[3] + 'px' });
+    part.lastChild.decode?.().catch(() => {}); // (ready before it is shown, so that it does not come a frame late)
+    return part;
+  };
+  // What covers the words still to come: the rest of the line being written, and the lines under it.
+  const rest = el('div', 'welcome-cover');
+  const under = el('div', 'welcome-cover');
+  const mark = el('div', 'welcome-mark');
+  mark.append(tick());
+  Object.assign(mark.style, { left: film.tick[0] + 'px', top: film.tick[1] + 'px', scale: film.tick[2] });
+  stage.style.setProperty('--film-light', film.paper[0]);
+  stage.style.setProperty('--film-dark', film.paper[1]);
+  stage.style.setProperty('--film-mark-light', film.mark[0]);
+  stage.style.setProperty('--film-mark-dark', film.mark[1]);
+  const again = el('button', 'welcome-again');
+  again.type = 'button';
+  again.setAttribute('aria-label', 'Play again');
+  again.append(el('span', 'icon'));
+  const show = (...parts) => parts.forEach((part) => part.classList.add('in'));
+  const hide = (...parts) => parts.forEach((part) => part.classList.remove('in'));
+  const lay = (cover, left, top, right, bottom) => {
+    Object.assign(cover.style, { left: left + 'px', top: top + 'px', width: Math.max(0, right - left) + 'px', height: bottom - top + 'px' });
+    show(cover);
+  };
+  const acts = []; // what happens, and when: [milliseconds from the start, what]
+  const at = (when, what) => acts.push([when, what]);
+  const WORD = 34; // from one word to the next
+  /** The words come, one at a time, from `from` on: `begins` is told as each line begins. Gives when the last has come. */
+  const say = (from, begins) => {
+    let n = 0;
+    film.lines.forEach(([top, bottom, ends], line) =>
+      ends.forEach((end, i) =>
+        at(from + n++ * WORD, () => {
+          if (!i) begins(line, bottom);
+          lay(rest, end + 1, top, film.right + 3, bottom);
+        })
+      )
+    );
+    return from + n * WORD;
+  };
+  const base = piece(name === 'look' ? 'a' : '1');
+  const parts = [];
+  let ended; // how it stands when it has played
+  if (name === 'look') {
+    const chosen = piece('b', film.sel);
+    chosen.classList.add('sweeps');
+    const tools = piece('c', film.pick);
+    const cards = Array.from({ length: film.lines.length + 1 }, (_, i) => piece('d' + i, film.card));
+    parts.push(chosen, tools, ...cards);
+    at(900, () => show(chosen));
+    at(1350, () => show(tools));
+    at(2350, () => (hide(tools), show(cards[0], mark)));
+    const done = say(3150, (line) => (hide(mark, cards[line]), show(cards[line + 1])));
+    at(done, () => hide(rest));
+    at(done + 1200, () => show(again));
+    ended = [chosen, cards.at(-1)];
+  } else {
+    const asked = piece('2');
+    const said = piece('3', film.said);
+    const buttons = piece('4', film.acts);
+    parts.push(asked, said, buttons);
+    at(1100, () => show(asked, mark));
+    const done = say(1900, (line, bottom) => (hide(mark), show(said), lay(under, film.left - 2, bottom, film.right + 3, film.lines.at(-1)[1])));
+    at(done, () => (hide(rest, under), show(buttons)));
+    at(done + 1200, () => show(again));
+    ended = [asked, said, buttons];
+  }
+  stage.append(base, ...parts, rest, under, mark);
+  made.append(stage, again);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    show(...ended);
+    again.hidden = true;
+    return made;
+  }
+  let coming = [];
+  const play = (over) => {
+    coming.forEach(clearTimeout);
+    hide(...parts, rest, under, mark, again);
+    if (over) stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease' });
+    coming = acts.map(([when, what]) => setTimeout(what, when));
+  };
+  again.addEventListener('click', () => play(true));
+  play();
   return made;
 }
 
@@ -7486,7 +7588,7 @@ function showWelcome(at = 0) {
     skip.hidden = at === WELCOME.length - 1; // (the last step's button is the way out)
     welcomeSync = null;
     side.classList.toggle('minds', !step.picture);
-    side.replaceChildren(step.picture ? welcomePicture(step.picture) : welcomeMinds());
+    side.replaceChildren(step.picture ? (step.plays ? welcomeFilm(step.picture) : welcomePicture(step.picture)) : welcomeMinds());
     if (!still && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const part of [title, words, side.firstChild]) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease' });
     }

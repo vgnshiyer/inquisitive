@@ -469,6 +469,8 @@ export function shelf3d(stand, { select, openSelected, wantCover, onReady, featu
     if (featured && !book) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, book, moved: false, startYaw: yaw, startPitch: pitch };
     canvas.setPointerCapture(e.pointerId);
+    // The hand closes on a book as soon as it is pressed, not only once it is dragged.
+    if (book) canvas.style.cursor = 'grabbing';
     // Home gets native focus on mousedown, keeping the focus ring for keyboard input.
     if (!featured) stand.focus({ preventScroll: true });
   });
