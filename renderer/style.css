@@ -22,6 +22,7 @@
      paper's ink. */
   --ground: #e6e6e4;
   --panel: #fafaf9;
+  --panel-edge: #e3e3e1; /* the line around a panel, hardly there: all but the ground's own colour here, a step lighter than the panel in the dark */
   --library-ink: #1f1f21;
   --library-soft: #66676b;
   /* How much ink goes into each of those. The amounts differ from paper to paper (below), so
@@ -89,6 +90,7 @@
     --ink: #ebebeb;
     --ground: #121212;
     --panel: #1e1e1e;
+    --panel-edge: #232323;
     --library-ink: #ebebeb;
     --library-soft: #b3b3b3;
     --card-wash: 5%;
@@ -1026,6 +1028,16 @@ body:not([data-view='home'], [data-view='highlights']) .shelf {
   min-height: 100%;
   margin: 0;
   border-radius: 0;
+}
+
+/* Each panel (the sidebar, a page, each of Home's tiles) has a faint line around it: drawn
+   inside its edge, over what is in it, and taking no room. */
+#rail,
+.tile,
+.home-empty,
+body:not([data-view='home'], [data-view='highlights']) #library {
+  outline: 1px solid var(--panel-edge);
+  outline-offset: -1px;
 }
 
 /* The page's heading; under it, on Finished, a line of how much has been; and at the right,
@@ -2272,7 +2284,7 @@ body[data-view='collections'] .card-shelf {
 .slab .card-face > .card-foot::before {
   content: '';
   position: absolute;
-  inset: -40px -10px -10px -40px; /* (to the cover's corner, and well past the ring the other way) */
+  inset: -40px -11px -11px -40px; /* (to the cover's corner, over the book's hairline as a cover is, and well past the ring the other way) */
   z-index: -1;
   border-bottom-right-radius: 2px;
   background: radial-gradient(farthest-side at 100% 100%, rgb(12 12 14 / 0.66), rgb(12 12 14 / 0.46) 45%, transparent);
@@ -5188,17 +5200,6 @@ label.filing-row {
 
 .removal-go:hover {
   background: color-mix(in srgb, var(--danger) 88%, var(--ink));
-}
-
-/* Beside the page's heading once something has been sorted: how many, and the way back. */
-.filing-done {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 1px;
-  color: var(--muted);
-  font-size: calc(var(--text-size) - 1px);
 }
 
 /* ---------- looking up a word ---------- */

@@ -2567,9 +2567,7 @@ function shelves() {
 // show what the collection is for; nothing of what is written in any of them), and says
 // which collection each would go in, or a new one that two or more of them would share. A
 // dialog lists what it said, each item with a tick. Nothing moves until the dialog's button
-// is pressed, and what that moved can be put back while the page is still the one shown.
-
-let filed = null; // what the last sorting did, while it can be put back: { moved: [[item, collection id]], made: [collections] }
+// is pressed.
 
 const FILING = `You sort a reader's library into collections by subject.
 
@@ -2766,7 +2764,6 @@ function openFiling(loose) {
     go.focus();
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const moved = [];
       const made = [];
       for (const group of said.groups) {
         const list = group.list.filter((item) => ticks.get(item).checked && items.includes(item));
@@ -2777,40 +2774,12 @@ function openFiling(loose) {
           collections.push(collection);
           made.push(collection);
         }
-        for (const item of list) {
-          item.collection = collection.id;
-          moved.push([item, collection.id]);
-        }
+        for (const item of list) item.collection = collection.id;
       }
-      filed = moved.length ? { moved, made } : null;
       closeDialog();
       gliding(drawShelf);
     });
   });
-}
-
-/** Beside the page's heading after a sorting: how many items it moved, and the way to put
-    them back. */
-function filedNote() {
-  const made = el('div', 'filing-done');
-  const n = filed.moved.length;
-  const undo = el('button', 'set-button', 'Undo');
-  undo.type = 'button';
-  undo.addEventListener('click', unfile);
-  made.append(el('span', '', n === 1 ? '1 item sorted' : `${n} items sorted`), undo);
-  return made;
-}
-
-/** Puts back what the last sorting moved: each item still where it was put goes back to no
-    collection, and a collection it made goes if nothing is left in it. */
-function unfile() {
-  const { moved, made } = filed;
-  filed = null;
-  for (const [item, id] of moved) if (item.collection === id) delete item.collection;
-  for (const collection of made) {
-    if (collections.includes(collection) && !items.some((item) => item.collection === collection.id)) collections.splice(collections.indexOf(collection), 1);
-  }
-  gliding(drawShelf);
 }
 
 // ---------- an item's details ----------
@@ -3409,10 +3378,8 @@ function drawShelf() {
   // Library's and Collections' names are the kinds to show and the order to put them in
   // (with nothing in the library there is nothing to filter or sort).
   $('heading').textContent = tab.home ? greeting() : tab.name;
-  if (!tab.shelves) filed = null; // (a sorting can be put back only while its page is the one shown)
   const beside = [];
   if (tab.home && items.length) beside.push(el('span', 'today', new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })));
-  if (tab.shelves && filed) beside.push(filedNote());
   const look = (tab.tools || tab.shelves) && items.length ? looks[tab.id] : null;
   const side = $('heading-side');
   const kept = side.querySelector(':scope > .shelf-tools');
