@@ -358,7 +358,7 @@ try {
       canvas.getContext('webgl2').getContextAttributes().alpha && !document.querySelector('.feature .lead-cover');
   })()`));
 
-  await run(`items.find(item => item.id === 'shannon').opened = Date.now() + 1000; choose('home')`);
+  await run(`items.find(item => item.id === 'shannon').opened = Date.now() + 1000; drawShelf()`);
   show('PDF lead keeps the original tile and shelf access', await run(`!document.querySelector('.feature') && document.querySelector('.card.lead').item.id === 'shannon' && !!document.querySelector('#heading-side .wall-open')`));
   await run(`items = items.filter(item => item.kind !== 'book'); drawShelf()`);
   show('Home with no books keeps the PDF lead', await run(`!document.querySelector('.wall-open, .feature') && document.querySelector('.card.lead').item.id === 'shannon'`));

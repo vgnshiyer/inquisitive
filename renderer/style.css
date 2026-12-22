@@ -326,6 +326,145 @@ body[data-screen='library'] #mist {
   mask-image: linear-gradient(to bottom, #000 32px, transparent);
 }
 
+/* ---------- the wallpaper ---------- */
+/* A picture in the ground's place (wallpaper.js draws it, once). The panels stand
+   on it as they do on the ground, all but the sidebar, which is glass: the picture shows
+   through it, far out of focus. Only the library has it; what is read is on plain paper, and
+   so is the sheet of highlights. */
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+:root[data-wallpaper] body[data-screen='library']:not([data-view='highlights']) #wallpaper {
+  opacity: 1;
+}
+
+#wallpaper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* What stands on the picture itself (the bar, Home's greeting and its day) is at the top, so
+   there the ground is laid over the picture, less and less down to where the panels are. */
+:root {
+  --veil-top: 56%;
+  --veil-rest: 12%;
+}
+
+:root[data-wallpaper] :is(#wallpaper, #mist)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  height: 100vh;
+  background: linear-gradient(
+    color-mix(in srgb, var(--ground) var(--veil-top), transparent) 60px,
+    color-mix(in srgb, var(--ground) var(--veil-rest), transparent) 190px
+  );
+}
+
+:root:not([data-wallpaper]) :is(#mist canvas, #rail .rail-glass) {
+  display: none;
+}
+
+/* Under the bar, in place of the mist, the top of the same picture: a page going up under
+   the bar goes behind it. */
+:root[data-wallpaper] body[data-screen='library']:not([data-view='highlights']) #mist {
+  left: 0;
+  overflow: hidden;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-wallpaper] body:is([data-screen='reading'], [data-view='highlights']) #mist canvas,
+:root[data-wallpaper] body:is([data-screen='reading'], [data-view='highlights']) #mist::after {
+  display: none;
+}
+
+#mist canvas {
+  display: block;
+  width: 100vw;
+  height: 44px;
+}
+
+:root[data-wallpaper] body[data-screen='library'] :is(#rail-toggle, [data-tool='search']) {
+  color: var(--ink);
+}
+
+:root[data-wallpaper] body[data-view='home'] #shelf-head {
+  --muted: var(--ink);
+}
+
+/* The panels' faint line was the ground's colour, all but: on a picture it is not wanted. */
+:root[data-wallpaper] {
+  --panel-edge: transparent;
+}
+
+/* The sidebar: a pane of glass, lighter than what is behind it, its edge catching the light,
+   standing a little off the picture. The tab you are on is a solid piece on it. */
+:is(:root[data-wallpaper] #rail, .mock-rail) {
+  --glass: rgb(255 255 255 / 58%);
+  --glass-edge: rgb(255 255 255 / 42%);
+  --glass-tab: rgb(255 255 255 / 78%);
+  --soft: color-mix(in srgb, var(--ink) 82%, transparent);
+  --muted: color-mix(in srgb, var(--ink) 66%, transparent);
+  position: relative;
+  isolation: isolate;
+  background: var(--panel);
+  outline: 1px solid var(--glass-edge);
+  box-shadow: 0 8px 28px rgb(20 24 40 / 16%), 0 1px 3px rgb(20 24 40 / 10%);
+}
+
+.rail-glass {
+  position: absolute;
+  top: -44px; /* (from the window's own corner, so that the picture lies as it does behind) */
+  left: calc(-1 * var(--gap));
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  will-change: transform; /* (a layer of its own: the sidebar can widen over it without drawing it again) */
+}
+
+.rail-glass canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rail-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--glass);
+}
+
+:root[data-wallpaper] #rail .tab[aria-current='true'] {
+  background: var(--glass-tab);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --veil-top: 55%;
+    --veil-rest: 32%;
+  }
+
+  :is(:root[data-wallpaper] #rail, .mock-rail) {
+    --glass: linear-gradient(rgb(255 255 255 / 8%) 0 0), color-mix(in srgb, var(--ground) 67%, transparent);
+    --glass-edge: rgb(255 255 255 / 11%);
+    --glass-tab: rgb(255 255 255 / 15%);
+    --soft: color-mix(in srgb, var(--ink) 90%, transparent);
+    --muted: color-mix(in srgb, var(--ink) 78%, transparent);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 38%), 0 1px 3px rgb(0 0 0 / 24%);
+  }
+}
+
 /* The path, while reading: the tab you came from, which takes you back, then the title. */
 #crumbs {
   display: flex;
@@ -3039,6 +3178,8 @@ body[data-view='collections'] .card-shelf {
 .menu-icon[data-icon='leave'] { mask-image: url(icons/logout-2-bold.svg); }
 .menu-icon[data-icon='dots'] { mask-image: url(icons/menu-dots-bold.svg); }
 .menu-icon[data-icon='down'] { mask-image: url(icons/alt-arrow-down-linear.svg); }
+.menu-icon[data-icon='image'] { mask-image: url(icons/image-plus.svg); }
+.menu-icon[data-icon='unpaper'] { mask-image: url(icons/trash-bin-minimalistic-linear.svg); }
 /* The dialog that adds to the library. A veil dims the window, and in the middle of it the
    dialog: a menu's surface, larger. In it a field for a link with its button, a line saying
    there is another way, and a place to drop files with a button that chooses them. */
@@ -3988,6 +4129,15 @@ body[data-view='highlights'] #library {
   margin: 0 4px 0 0; /* (what a button changes, said before the button) */
 }
 
+/* (A picture's file may have a long name.) */
+.set-buttons > .paper-name {
+  max-width: 260px;
+  margin-right: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .set-number {
   font-family: var(--font-mono);
   font-size: calc(var(--text-size) - 1px);
@@ -4025,6 +4175,12 @@ body[data-view='highlights'] #library {
 .set-row > .dots {
   gap: 12px;
   margin: 0;
+}
+
+.set-row[hidden],
+.set-buttons > .set-button[hidden],
+.set-buttons > .set-value[hidden] {
+  display: none;
 }
 
 /* Two buttons side by side, where a row has two things to do. */
@@ -4430,6 +4586,165 @@ body[data-view='highlights'] #library {
   letter-spacing: 0;
   -webkit-mask-image: linear-gradient(to bottom, transparent var(--set-over), #000 calc(var(--set-over) + 48px), #000 calc(100% - 48px), transparent);
   mask-image: linear-gradient(to bottom, transparent var(--set-over), #000 calc(var(--set-over) + 48px), #000 calc(100% - 48px), transparent);
+}
+
+/* The wallpaper as the library has it: the picture, and small in the middle of it the glass
+   sidebar and Home's boxes, with plain shapes where their words, book and days would be. */
+.mock {
+  --mock-width: 432px;
+  --mock-rail: 92px;
+  position: relative;
+  display: grid;
+  grid-template: 92px 74px / var(--mock-rail) 1.12fr 1fr;
+  gap: 6px;
+  place-content: center;
+  box-sizing: border-box;
+  height: 232px;
+  margin: 0 0 10px;
+  padding: 0 calc((100% - var(--mock-width)) / 2);
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  border-radius: var(--card-radius);
+}
+
+.mock[hidden] {
+  display: none;
+}
+
+.mock-wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.mock-wall canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mock-wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ground) var(--veil-rest), transparent);
+}
+
+.mock-rail,
+.mock-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 9px;
+}
+
+.mock-rail {
+  grid-row: 1 / -1;
+  gap: 5px;
+  padding: 10px 7px;
+}
+
+/* (the picture, lying in the sidebar as it does behind it) */
+.mock-rail .rail-glass {
+  top: -30px;
+  left: calc((var(--mock-width) - 100cqw) / 2);
+  width: 100cqw;
+  height: 232px;
+}
+
+.mock-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 5px;
+}
+
+.mock-tab:nth-child(2) {
+  background: var(--glass-tab);
+}
+
+.mock-tab .mock-line {
+  width: 62%;
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+
+.mock-tab:nth-child(2) .mock-line {
+  width: 48%;
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+.mock-box {
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 11px 12px;
+  background: var(--panel);
+}
+
+.mock-line {
+  flex: none;
+  width: 44%;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
+}
+
+.mock-box > .mock-line:last-child {
+  width: 30%;
+}
+
+.mock-book + .mock-line {
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+
+.mock-book {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 42px;
+  height: 62px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 20%, var(--panel));
+}
+
+.mock-days {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.mock-day {
+  flex: 1;
+  height: var(--of);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
+}
+
+.mock-day:nth-child(3) {
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+.mock-list {
+  grid-column: 2 / -1;
+  justify-content: space-evenly;
+}
+
+.mock-row {
+  display: grid;
+  grid-template-columns: 40fr 18fr 10fr;
+  column-gap: 16%;
+}
+
+.mock-row .mock-line {
+  width: auto;
+}
+
+.mock-row .mock-line:first-child {
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 
 /* The page's foot: the logo, muted, and the version beside it on the same line. The logo's
@@ -5713,6 +6028,35 @@ body[data-screen='reading'] #mist {
 :root[data-fade]::view-transition-new(root) {
   animation: 0.22s cubic-bezier(0.3, 0, 0.2, 1) both paper-in;
   mix-blend-mode: plus-lighter;
+}
+
+/* The wallpaper coming, going or changing (`papering` in app.js) fades the window over in the
+   same way, slower. Where Settings' page moves as it does, the page is as it now is
+   throughout, and only what is around it fades. */
+:root[data-papering] {
+  view-transition-name: root;
+}
+
+:root[data-papering] :is(#top, #mist) {
+  view-transition-name: none;
+}
+
+:root[data-papering] :is(#wallpaper, #rail, #rail *, #top *) {
+  transition: none;
+}
+
+:root[data-papering]::view-transition-old(root) {
+  animation: 0.52s cubic-bezier(0.3, 0, 0.2, 1) both paper-out;
+  mix-blend-mode: plus-lighter;
+}
+
+:root[data-papering]::view-transition-new(root) {
+  animation: 0.52s cubic-bezier(0.3, 0, 0.2, 1) both paper-in;
+  mix-blend-mode: plus-lighter;
+}
+
+:root[data-papering='moves'] #library {
+  view-transition-name: settings-page;
 }
 
 @keyframes paper-out {

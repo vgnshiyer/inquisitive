@@ -30,6 +30,8 @@ you are reading, using a subscription or key you already have.
   sort what is loose.
 - **Home and Finished.** Home shows what to carry on with and how long you have read this
   week. Finished is a timeline of what you completed, month by month.
+- **A wallpaper, if you want one.** A picture of your own behind the library, with the
+  sidebar as glass over it.
 - **Chat beside the page.** Ask about the book that is open. The model reads the book
   itself: it can look at the contents, read a chapter, search, see where you are, and go
   through your highlights. Chats are kept per book.

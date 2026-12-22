@@ -1,4 +1,4 @@
-const { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, shell } = require('electron');
+const { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, screen, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -281,6 +281,68 @@ ipcMain.handle('update:notes', () => {
 });
 // Feedback: a new issue on the app's page at GitHub, with the app's version written in it.
 ipcMain.on('feedback', () => !headless && shell.openExternal(`https://github.com/vgnshiyer/inquisitive/issues/new?body=${encodeURIComponent(`\n\nInquisitive ${app.getVersion()}`)}`));
+
+// The wallpaper: a picture of your own, or none. A copy of it is kept in the app's own folder,
+// so that the one you chose can move or go, and settings.json has the copy's name and the
+// picture's own. What the window cannot draw itself (HEIC, as iPhones and the Mac's own
+// wallpapers have it) is copied as a JPEG.
+const DRAWN = ['.jpg', '.jpeg', '.png', '.webp'];
+const TURNED = ['.heic', '.heif', '.tif', '.tiff'];
+const inApp = (file) => path.join(app.getPath('userData'), path.basename(file));
+let offered = null; // the picture last chosen, not yet kept: { name, bytes, ext }
+const paperKept = () => {
+  const { wallpaper, picture } = kept();
+  const it = wallpaper === 'own' ? picture : wallpaper;
+  return typeof it?.file === 'string' ? it : null;
+};
+const keepPaper = (paper) => {
+  const was = paperKept()?.file;
+  fs.writeFileSync(KEPT, JSON.stringify({ ...kept(), wallpaper: paper ?? undefined, picture: undefined }, null, 2));
+  if (was && was !== paper?.file) fs.rmSync(inApp(was), { force: true });
+};
+ipcMain.handle('wallpaper:load', () => {
+  try {
+    const { file, name } = paperKept();
+    return { name: String(name), bytes: fs.readFileSync(inApp(file)) };
+  } catch {
+    return null; // there is none, or its copy is gone
+  }
+});
+ipcMain.handle('wallpaper:choose', async (event, file) => {
+  const picked = headless ? file : (await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+    title: 'Choose a wallpaper',
+    properties: ['openFile'],
+    filters: [{ name: 'Pictures', extensions: [...DRAWN, ...TURNED].map((ext) => ext.slice(1)) }],
+  })).filePaths[0];
+  if (!picked) return null;
+  const ext = path.extname(picked).toLowerCase();
+  try {
+    const bytes = TURNED.includes(ext) ? (await nativeImage.createThumbnailFromPath(picked, { width: 3200, height: 3200 })).toJPEG(92) : fs.readFileSync(picked);
+    if (!bytes.length) throw new Error('empty');
+    offered = { name: path.basename(picked), bytes, ext: TURNED.includes(ext) ? '.jpg' : ext };
+    return { name: offered.name, bytes };
+  } catch {
+    return { why: 'That picture could not be read. Try a JPEG or a PNG.' };
+  }
+});
+ipcMain.on('wallpaper:keep', () => {
+  if (!offered) return;
+  const file = 'wallpaper' + offered.ext;
+  try {
+    fs.writeFileSync(inApp(file), offered.bytes);
+    keepPaper({ file, name: offered.name });
+  } catch {
+    // not kept: it holds for this run
+  }
+  offered = null;
+});
+ipcMain.on('wallpaper:clear', () => {
+  try {
+    keepPaper(null);
+  } catch {
+    // still kept: it comes back next time
+  }
+});
 
 // The library, moved into a folder you choose (a test run off-screen is told which). Where it
 // went is kept, to be found there next time. Gives where it now is, or why it did not move.
