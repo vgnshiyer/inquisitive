@@ -7,6 +7,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "site:build": "node docs/build-site.mjs",
+    "site": "npm run site:build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/site",
     "test": "node --test test/run.test.mjs",
     "pack": "electron-packager . Inquisitive --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=me.vgnshiyer.inquisitive --out=dist --overwrite --ignore='^/design' --ignore='^/dist' --ignore='^/docs' --ignore='^/test' --ignore='/node_modules/@anthropic-ai/claude-agent-sdk-' --ignore='/node_modules/(@napi-rs|@google|@aws-sdk|@aws|@smithy|protobufjs|@protobufjs|@types)(/|$)'",
     "package": "npm run pack && codesign --force --deep --sign \"$(security find-identity -v -p codesigning | awk '/Developer ID Application/ { print $2; exit }' | grep . || echo -)\" dist/Inquisitive-darwin-arm64/Inquisitive.app",

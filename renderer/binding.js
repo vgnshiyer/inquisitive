@@ -158,6 +158,11 @@ function jacket(item, style, thick, scale) {
   pen.imageSmoothingQuality = 'high';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
+  // A predesigned wrap can use the same case, hinges, and imprint as a library book.
+  if (typeof item.printJacket === 'function') {
+    item.printJacket(pen, { thick, stamp, height: TALL, width: DEEP });
+    return canvas;
+  }
   pen.fillStyle = style.base;
   pen.fillRect(0, 0, width, TALL);
   board(pen, item, style, false);

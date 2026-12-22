@@ -125,4 +125,4 @@ new". A version with no entry there is not released.
 | `pi.js` | Asking a model through the pi libraries, tool use included |
 | `renderer/` | The window itself: library, reader, chat, settings |
 | `test/` | The off-screen tests and what they are held against |
-| `docs/` | The pictures on this page |
+| `docs/` | The pictures on this page and the [website](docs/site/README.md), previewed with `npm run site` |

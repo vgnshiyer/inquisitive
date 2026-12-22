@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inquisitive — A personal library for Mac</title>
+  <meta name="description" content="Read your books, PDFs and saved articles in one place on your Mac. Keep highlights, write in the margins and ask questions alongside the text.">
+  <meta name="theme-color" content="#f8f6f0">
+  <meta property="og:title" content="Inquisitive — A personal library for Mac">
+  <meta property="og:description" content="Bring your books, PDFs and articles together in a reading app for Apple silicon Macs.">
+  <meta property="og:image" content="https://vgnshiyer.me/inquisitive/home-light.png">
+  <link rel="canonical" href="https://vgnshiyer.me/inquisitive/">
+  <link rel="icon" href="icon.png">
+  <link rel="preload" href="fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/fraunces-latin-full-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="reader.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="apple" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M17.25.45c.18 1.38-.49 2.96-1.36 3.98-.89 1.1-2.35 1.92-3.76 1.81-.21-1.38.51-2.98 1.36-3.91.96-1.09 2.53-1.9 3.76-1.88Zm3.97 7.71c-.42.25-2.94 1.73-2.92 4.72.04 3.64 3.23 4.82 3.28 4.84-.03.09-.51 1.72-1.68 3.42-1.02 1.49-2.1 2.87-3.77 2.9-1.61.03-2.14-.95-4.01-.95-1.88 0-2.47.92-4.01.98-1.62.05-2.89-1.56-3.92-3.04C2.08 17.99.49 12.34 2.66 8.59a6.15 6.15 0 0 1 5.2-3.14c1.59-.03 3.09 1.06 4.06 1.06.96 0 2.77-1.32 4.68-1.12 1.72.07 3.32.8 4.62 2.77Z" transform="translate(.7 0) scale(.94)"/>
+    </symbol>
+    <symbol id="external" viewBox="0 0 16 16"><path d="M3.5 12.5 12 4m-7 0h7v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="cross" viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </svg>
+  <header class="wrap">
+    <a href="#top" class="wordmark" aria-label="Inquisitive home">inquisitive<span aria-hidden="true">*</span></a>
+    <nav aria-label="Main">
+      <a href="#tour">Inside the app</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/vgnshiyer/inquisitive">GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
+      <button id="theme" type="button" aria-label="Use dark mode" title="Use dark mode" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <path class="moon" d="M20.6 14.5A9 9 0 0 1 9.5 3.4a9 9 0 1 0 11.1 11.1Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
+        </svg>
+      </button>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">A library of <em>your own.</em></h1>
+      <p class="intro">Bring your books, PDFs, and articles together in one quiet place to read, highlight, and ask questions.</p>
+      <a class="download" href="https://github.com/vgnshiyer/inquisitive/releases/download/v{{version}}/Inquisitive-{{version}}-arm64.dmg">
+        <svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac
+      </a>
+      <p class="version">Apple silicon <span>·</span> <a href="https://github.com/vgnshiyer/inquisitive/releases/tag/v{{version}}">v{{version}}</a></p>
+
+      <div class="showcase">
+        <div class="shelf" role="group" aria-label="Sample bookshelf" aria-describedby="keys"></div>
+        <img id="jacket" hidden src="moby-dick.webp" alt="">
+        <p class="sr" id="keys">Use the left and right arrow keys to choose a book. Press Enter to read an excerpt or Escape to return the book to the shelf.</p>
+        <span class="sr" role="status" id="selection"></span>
+      </div>
+    </section>
+
+    <section id="tour" class="wrap section" aria-labelledby="inside">
+      <div class="chapters">
+        <h2 id="inside">Inside the app</h2>
+        <details name="tour" open data-shot="home">
+          <summary>Home</summary>
+          <p>Pick up where you left off. See how much you’ve read this week and revisit a different highlight each day.</p>
+        </details>
+        <details name="tour" data-shot="library">
+          <summary>Library</summary>
+          <p>Drop in an EPUB or a PDF, or paste a link to save an article. Group them into collections and browse by cover or in a list.</p>
+        </details>
+        <details name="tour" data-shot="reader">
+          <summary>Reader</summary>
+          <p>Turn pages or scroll. Choose a typeface and one of six paper tones. Mark a sentence and leave a note beside it.</p>
+        </details>
+        <details name="tour" data-shot="chat">
+          <summary>Book chat</summary>
+          <p>Ask about a passage without losing your place. Your model can search the book, read a chapter, or go over your highlights. Each book keeps its own conversation.</p>
+        </details>
+      </div>
+      <figure>
+        <button type="button" class="preview" aria-label="Enlarge app screenshot">
+          <img src="home-light.png" alt="Home in Inquisitive with a reading goal, recent books and a highlight" width="2680" height="1920" loading="lazy">
+        </button>
+      </figure>
+    </section>
+
+    <section id="faq" class="wrap section" aria-labelledby="questions">
+      <h2 id="questions">Questions</h2>
+      <div>
+        <details>
+          <summary>Which Macs can run Inquisitive?</summary>
+          <p>Inquisitive runs on Apple silicon Macs with macOS 13 Ventura or later. In the Apple menu, choose About This Mac to check your macOS version and look for an M-series chip.</p>
+        </details>
+        <details id="install">
+          <summary>How do I install it?</summary>
+          <p>Open the downloaded disk image and drag Inquisitive into Applications.</p>
+          <p>Inquisitive is signed with a Developer ID. Apple hasn’t notarized this release, so macOS may block the first launch. If you trust the download, go to System Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong> beside Inquisitive.</p>
+          <p>You can check the disk image’s checksum against the <a href="https://github.com/vgnshiyer/inquisitive/releases/tag/v{{version}}">release notes</a>.</p>
+        </details>
+        <details>
+          <summary>Where does my library live?</summary>
+          <p>On your Mac, in a folder called Inquisitive inside Documents. Your files stay in their original formats. You can move the folder and choose its new location in Settings.</p>
+        </details>
+        <details>
+          <summary>Do I need an account or subscription?</summary>
+          <p>Inquisitive is free to download. You can read, organize your library, highlight, and take notes without an account. Optional AI features use a model you connect. Your provider may charge for access.</p>
+        </details>
+        <details>
+          <summary>What does the AI have access to?</summary>
+          <p>Book chat can read the open book and its highlights. If you connect an online model, your questions and the passages it uses go directly to that provider. Inquisitive has no server of its own.</p>
+          <p>You can sign in with ChatGPT, use Claude Code, supply an API key, or connect a model running on your Mac through Ollama or LM Studio.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <a href="#top" class="wordmark" aria-label="Inquisitive home">inquisitive<span aria-hidden="true">*</span></a>
+    <a href="https://github.com/vgnshiyer/inquisitive/releases/latest">Releases<svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="https://github.com/vgnshiyer/inquisitive">GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a class="download" href="https://github.com/vgnshiyer/inquisitive/releases/download/v{{version}}/Inquisitive-{{version}}-arm64.dmg">
+      <svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac
+    </a>
+  </footer>
+
+  <dialog id="reader" aria-labelledby="book">
+    <div class="toolbar">
+      <div class="papers" role="group" aria-label="Reading theme"></div>
+      <button class="close" aria-label="Close excerpt" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    </div>
+    <article>
+      <h2 id="book" tabindex="-1"></h2>
+      <div class="author"></div>
+      <div class="passage"></div>
+      <small>Excerpt from <a href="https://www.gutenberg.org/">Project Gutenberg<svg aria-hidden="true"><use href="#external"/></svg></a></small>
+    </article>
+  </dialog>
+  <template id="reader-demo">
+    <button class="chat-toggle" aria-controls="sample-chat"><span class="asterisk" aria-hidden="true">*</span> Chat</button>
+    <div class="reading-page">
+      <div class="margin"></div>
+    </div>
+    <div class="picker" role="group" aria-label="Highlight" hidden>
+      <button class="swatch" aria-label="Yellow"></button>
+      <button class="swatch" aria-label="Green"></button>
+      <button class="swatch" aria-label="Blue"></button>
+      <button class="swatch" aria-label="Pink"></button>
+      <button class="swatch" aria-label="Violet"></button>
+      <button class="swatch ruled" aria-label="Underline"></button>
+      <span></span>
+      <button class="pen" aria-label="Add a note"></button>
+      <button class="ask" aria-label="Show sample chat"><span class="asterisk" aria-hidden="true">*</span></button>
+      <button class="remove" aria-label="Remove highlight"></button>
+    </div>
+    <div class="tip" role="tooltip" hidden></div>
+    <aside id="sample-chat" aria-label="Sample chat">
+      <div class="chat-header">
+        <strong>Sample chat</strong>
+        <button class="close" aria-label="Hide chat"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+      </div>
+      <div class="conversation" role="log" aria-label="Sample conversation"></div>
+      <div class="suggestion">
+        <button class="follow-up">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v6a4 4 0 0 0 4 4h10m-4-4 4 4-4 4"/></svg>
+          <span></span>
+        </button>
+      </div>
+    </aside>
+  </template>
+  <dialog id="zoom" aria-label="App screenshot">
+    <button class="close" aria-label="Close preview" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <div class="zoom-scroll"><img alt=""></div>
+  </dialog>
+  <dialog id="instructions" aria-labelledby="setup">
+    <button class="close" aria-label="Close installation instructions" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <h2 id="setup">Installing Inquisitive</h2>
+  </dialog>
+</body>
+</html>

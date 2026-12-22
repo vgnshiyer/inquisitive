@@ -1,0 +1,285 @@
+/* Reader preview. The book keeps its paper tone while chat uses the
+   neutral light or dark surface of the app's library. */
+#reader.demo {
+  --panel: #fafaf9;
+  --text: #1f1f21;
+  --tint: #ededeb;
+  --wash: 48%;
+  --small-shadow: 0 4px 14px rgb(0 0 0 / 10%);
+  --chat-width: clamp(310px, 28vw, 365px);
+  --slide: .22s cubic-bezier(.3, 0, .2, 1);
+  --tool: color-mix(in srgb, currentColor 9%, transparent);
+  --edge: color-mix(in srgb, currentColor 14%, transparent);
+  width: min(1240px, 94vw);
+  height: min(760px, 88svh);
+  overflow: clip;
+  font-size: 14px;
+}
+#reader.demo.night {
+  --panel: #1e1e1e;
+  --text: #ebebeb;
+  --tint: #303030;
+  --small-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+}
+#reader.demo[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  grid-template-rows: 58px minmax(0, 1fr);
+}
+/* The column grows under a full-width panel, so its words never rewrap on
+   the way in or out. The page and its margin notes get the remaining room. */
+@media (width > 850px) {
+  #reader.demo[open][data-chat] { grid-template-columns: minmax(0, 1fr) var(--chat-width); }
+}
+.demo .toolbar {
+  position: static;
+  gap: 8px;
+  padding: 0 16px;
+  justify-content: flex-start;
+  background: transparent;
+}
+.demo .toolbar > button, .chat-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 34px;
+  width: auto;
+  border-radius: 30px;
+  font-weight: 520;
+}
+.demo .toolbar > button:hover, .demo .chat-header button:hover,
+.demo .chat-toggle[aria-expanded=true] { background: var(--tool); }
+.demo .toolbar .close { margin-right: auto; padding-left: 4px; }
+.demo .toolbar svg { width: 18px; height: 18px; }
+.chat-header button { width: 34px; padding: 0; }
+.demo .papers { gap: 9px; padding: 4px 18px 4px 0; border-right: 1px solid var(--edge); }
+.demo .papers button { height: 17px; width: 17px; }
+.demo .asterisk {
+  font: 700 30px/1 var(--serif);
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
+  height: .74em;
+}
+.reading-page {
+  grid-area: 2 / 1;
+  overflow: auto;
+  min-width: 0;
+  position: relative;
+  container-type: inline-size;
+  overscroll-behavior: contain;
+}
+.reading-page article { margin: 0 auto; max-width: 700px; padding: 26px 40px 24px; }
+.reading-page #book { font-size: clamp(32px, 6cqw, 46px); text-wrap: balance; }
+.reading-page .author { margin-block: 10px 27px; opacity: .78; font-size: 15px; }
+.reading-page .passage { font: 400 clamp(16px, 2.3cqw, 18px)/1.77 Literata, Georgia, serif; }
+.reading-page small { font-size: 13px; margin-top: 32px; }
+/* Match the six reader papers and the app's palette. */
+#reader[data-tone="White"] { --raised: white; --wash: 42%; --soft-mix: 66%; --muted-mix: 53%; }
+#reader[data-tone="Light"] { --raised: #f8f7f5; --note-ink: #6f6353; --muted-mix: 60%; }
+#reader[data-tone="Sepia"] { --raised: #f6f1e6; --wash: 58%; --soft-mix: 76%; --muted-mix: 62%; }
+#reader[data-tone="Dusk"] { --raised: #454340; --wash: 45%; --shade: 40%; --soft-mix: 82%; --muted-mix: 58.5%; }
+#reader[data-tone="Dark"] { --raised: #292929; --wash: 42%; --note-ink: #b3b3b3; --muted-mix: 44%; }
+#reader[data-tone="Black"] { --raised: #0e0e0d; --wash: 40%; --soft-mix: 66%; --muted-mix: 50%; }
+.demo [data-color="Yellow"], .picker [aria-label="Yellow"] { --hue: #cfc650; }
+.demo [data-color="Green"], .picker [aria-label="Green"] { --hue: #86c05f; }
+.demo [data-color="Blue"], .picker [aria-label="Blue"] { --hue: #62b4dc; }
+.demo [data-color="Pink"], .picker [aria-label="Pink"] { --hue: #e07fb0; }
+.demo [data-color="Violet"], .picker [aria-label="Violet"] { --hue: #9a82e6; }
+.reading-page ::selection { background: rgb(31 111 229 / 36%); }
+.reading-page mark {
+  --color: color-mix(in srgb, color-mix(in srgb, #000 var(--shade, 0%), var(--hue)) var(--wash), transparent);
+  color: inherit;
+  cursor: pointer;
+  background: var(--color);
+  box-shadow: -2px 0 var(--color), 2px 0 var(--color);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  border-radius: 2px;
+  touch-action: manipulation;
+}
+.reading-page mark[data-color="Underline"] {
+  background: none;
+  box-shadow: none;
+  text-decoration: underline 2px #d9463b;
+  text-underline-offset: .12em;
+  text-decoration-skip-ink: none;
+}
+
+.margin-note {
+  position: absolute;
+  color: var(--note-ink, color-mix(in srgb, currentColor var(--soft-mix), transparent));
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -.005em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  cursor: text;
+  user-select: none;
+}
+.margin-note.left { text-align: right; }
+.margin-note:hover, .margin-note.writing { color: inherit; }
+.margin-note.writing { outline: none; user-select: text; min-height: 18px; }
+.margin-note.writing:empty::before { opacity: var(--muted-mix); content: 'Write a note'; }
+.margin-note.slim:not(.writing) {
+  width: 8px;
+  height: 8px;
+  font-size: 0;
+  line-height: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: currentColor;
+  opacity: var(--muted-mix);
+  cursor: pointer;
+}
+.margin-note.slim:not(.writing):hover { opacity: 1; }
+/* Keep the 8px dot but make it easier to point at or tap. */
+.margin-note.slim:not(.writing)::after { content: ''; position: absolute; inset: -6px; }
+.margin-note.slim.writing, .picker, .demo .tip {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: var(--raised);
+  box-shadow: var(--small-shadow);
+}
+.margin-note.slim.writing {
+  width: 220px;
+  padding: 9px 11px;
+  border-radius: 12px;
+}
+.demo .tip {
+  z-index: 3;
+  padding: 5px 9px;
+  font-size: 12px;
+  line-height: 1.2;
+  pointer-events: none;
+  border-radius: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  overflow-wrap: anywhere;
+}
+.picker:not([hidden]) {
+  display: flex;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  align-items: center;
+}
+.picker > span { height: 18px; width: 1px; background: var(--edge); }
+.picker button:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px;
+  border-radius: 50%;
+}
+.picker .swatch:not(.ruled) { width: 18px; height: 18px; margin: 0; background: var(--hue); }
+.picker .swatch:not(.ruled):hover {
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px color-mix(in srgb, currentColor 35%, transparent);
+}
+.picker .swatch:not(.ruled)[aria-pressed=true] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px currentColor; }
+.picker button:hover, .picker .ruled[aria-pressed=true] { background: var(--tool); }
+.picker .ask, .picker .pen, .picker .remove { color: color-mix(in srgb, currentColor 74%, transparent); }
+.picker .ask:hover, .picker .pen:hover, .picker .remove:hover { color: inherit; }
+.picker .asterisk { width: 18px; height: 18px; font-size: 28px; }
+.picker .pen::before, .picker .remove::before, .picker .ruled::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.picker .pen::before { mask-image: url(renderer/icons/pen-bold.svg); }
+.picker .remove::before { mask-image: url(renderer/icons/trash-bin-minimalistic-bold.svg); }
+.picker .ruled::before { background: #d9463b; mask-image: url(renderer/icons/text-underline-bold.svg); }
+
+#sample-chat {
+  background: var(--panel);
+  color: var(--text);
+  grid-area: 1 / 2 / 3 / 3;
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  width: var(--chat-width);
+  border-left: 1px solid var(--edge);
+}
+#sample-chat[inert] { visibility: hidden; }
+.chat-header { padding: 0 12px 0 22px; display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
+.chat-header strong { font-weight: 585; font-size: 15px; }
+.conversation {
+  flex: 1;
+  overflow: auto;
+  padding: 14px 22px;
+  overscroll-behavior: contain;
+  font-size: 15px;
+  line-height: 1.58;
+  letter-spacing: -.01em;
+}
+.question {
+  width: fit-content;
+  max-width: 94%;
+  margin-left: auto;
+  padding: 11px 15px;
+  background: var(--tint);
+  border-radius: 16px 16px 4px 16px;
+}
+.question blockquote {
+  font-size: 13px;
+  opacity: .74;
+  border-left: 2px solid var(--edge);
+  padding-left: 9px;
+  margin: 1px 0 6px;
+}
+.conversation p { margin: 20px 0 30px; }
+.conversation .asterisk {
+  display: inline-block;
+  vertical-align: middle;
+  width: .5456em;
+  height: .72em;
+  font-size: 22px;
+  color: color-mix(in srgb, currentColor 60%, transparent);
+  transform-origin: 50% .366em;
+}
+@keyframes chat-wait {
+  to { transform: rotate(72deg); }
+}
+.suggestion { margin: 12px 18px 20px; }
+.follow-up {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  padding: 11px 14px;
+  line-height: 1.4;
+  width: 100%;
+}
+.follow-up:hover { background: var(--tint); }
+.follow-up svg { flex: none; width: 18px; height: 18px; opacity: .7; }
+
+@media (max-width: 850px) {
+  #reader.demo { height: 92svh; max-height: 94svh; width: 96vw; }
+  #sample-chat { grid-area: 2 / 1; z-index: 1; width: 100%; border-left: none; }
+  #sample-chat[inert] { translate: 100%; }
+  .demo .toolbar { gap: 3px; padding: 0 10px; }
+  .demo .toolbar > button { padding: 0 6px; gap: 3px; }
+  .demo .papers { padding-right: 4px; border: none; gap: 7px; }
+  .demo .papers button { width: 15px; height: 15px; }
+  .reading-page article { padding: 20px 23px; }
+}
+@media (max-width: 415px) {
+  .demo .toolbar .close { font-size: 0; width: 32px; }
+  .demo .toolbar .close svg { width: 22px; height: 22px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reader.demo { transition: grid-template-columns var(--slide), background-color .22s, color .22s; }
+  @starting-style {
+    #reader.demo[open][data-chat] { grid-template-columns: minmax(0, 1fr) 0px; }
+  }
+  #sample-chat { transition: translate var(--slide); }
+  #sample-chat[inert] { transition: translate var(--slide), visibility 0s .22s; }
+  .conversation .asterisk { animation: chat-wait .52s cubic-bezier(.5, 0, .2, 1) both; }
+  .demo .toolbar > button { transition: background-color .2s; }
+}
