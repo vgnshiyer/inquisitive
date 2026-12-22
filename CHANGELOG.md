@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.23 - 2026-12-22
+
+The welcome's pictures play.
+
+- Welcome: the pictures for looking things up and for the chat play as the app does. Words are selected, the answer arrives a word at a time, and a small button plays it again.
+- Home and Bookshelf: the hand closes on a book as soon as it is pressed. It closed only once the book was dragged.
+
 ## 0.2.22 - 2026-12-22
 
 A faint line around each box.
