@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.24 - 2026-12-22
+
+A wallpaper of your own.
+
+- Wallpaper: choose a picture in Settings to have it behind the library. The sidebar turns to glass over it, and the boxes and pages stay solid. The page you read on stays plain. There is none until you choose one.
+- Wallpaper: three ways to draw it, Grain, Dither and Blur, with a small picture of how the library looks on it.
+- Sidebar: clicking the page you are already on takes you back to its top. It made the page again, and Home's books came in afresh each time.
+
 ## 0.2.23 - 2026-12-22
 
 The welcome's pictures play.
