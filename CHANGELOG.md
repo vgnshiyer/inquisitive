@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.22 - 2026-12-22
+
+A faint line around each box.
+
+- The sidebar, each page and each of Home's boxes has a faint line around its edge.
+- Collections: after items are sorted into collections, the note that counted them, with its Undo button, is gone.
+- Library: on a cover in the grid, the soft shade behind the ring reaches the cover's edge. A thin strip at the corner was left bare.
+
 ## 0.2.21 - 2026-12-17
 
 The boxes are back.
