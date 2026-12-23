@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inquisitive — A personal library for Mac</title>
+  <title>Inquisitive</title>
   <meta name="description" content="Read your books, PDFs and saved articles in one place on your Mac. Keep highlights, write in the margins and ask questions alongside the text.">
   <meta name="theme-color" content="#f8f6f0">
-  <meta property="og:title" content="Inquisitive — A personal library for Mac">
+  <meta property="og:title" content="Inquisitive">
   <meta property="og:description" content="Bring your books, PDFs and articles together in a reading app for Apple silicon Macs.">
   <meta property="og:image" content="https://vgnshiyer.me/inquisitive/share.jpg">
   <link rel="canonical" href="https://vgnshiyer.me/inquisitive/">
@@ -14,9 +14,9 @@
   <link rel="preload" href="fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces-latin-full-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="reader.css">
-  <script type="module" src="site.js"></script>
+  <link rel="stylesheet" href="site.css?v={{stamp}}">
+  <link rel="stylesheet" href="reader.css?v={{stamp}}">
+  <script type="module" src="site.js?v={{stamp}}"></script>
 </head>
 <body id="top">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -79,7 +79,7 @@
       </div>
       <figure>
         <button type="button" class="preview" aria-label="Enlarge app screenshot">
-          <img src="home-light.webp" alt="Home in Inquisitive with a reading goal, recent books and a highlight" width="2680" height="1920" loading="lazy">
+          <img src="home-light.webp?v={{stamp}}" alt="Home in Inquisitive with a reading goal, recent books and a highlight" width="2680" height="1920" loading="lazy">
         </button>
       </figure>
     </section>

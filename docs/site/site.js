@@ -27,7 +27,7 @@ if (motion.matches && 'IntersectionObserver' in window) {
 function showPreview(panel) {
   const shot = panel.dataset.shot;
   const mode = root.classList.contains('dark') ? 'dark' : 'light';
-  const src = shot + '-' + mode + '.webp';
+  const src = shot + '-' + mode + '.webp' + new URL(import.meta.url).search; // (this version's own: see build-site.mjs)
   if (screenshot.getAttribute('src') === src) return;
   // Hold the old screen until the next one has decoded, even on a slow connection.
   const preview = screenshot.parentElement;
