@@ -2,6 +2,13 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.25 - 2026-12-22
+
+Two small things put right.
+
+- Home: the title of the book you are reading keeps the tails of its letters. A “y” or a “g” on its last line was cut off.
+- Settings: the daily goal is changed with a pencil button.
+
 ## 0.2.24 - 2026-12-22
 
 A wallpaper of your own.
