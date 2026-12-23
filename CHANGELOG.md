@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.26 - 2026-12-22
+
+Collections open more gracefully, and the welcome has new pictures.
+
+- Sidebar: the collections open from top to bottom, one name after another, and close from the last name up.
+- Collections: with the colours of one collection laid out, clicking another's dot fades those away as the new ones arrive. They used to change at once.
+- Welcome: new pictures of Home and of adding to the library, with a wallpaper behind them.
+
 ## 0.2.25 - 2026-12-22
 
 Two small things put right.
