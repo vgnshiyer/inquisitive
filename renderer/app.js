@@ -826,6 +826,7 @@ function gliding(draw) {
   for (const part of document.querySelectorAll(GLIDING)) was.set(nameOf(part, all), { box: part.getBoundingClientRect(), colour: getComputedStyle(part).backgroundColor });
   const tray = document.querySelector('#shelf-body .palette');
   const trayBox = tray?.getBoundingClientRect();
+  const trayOf = tray?.closest('.band').dataset.id;
 
   draw();
 
@@ -847,12 +848,19 @@ function gliding(draw) {
     if (colour !== old.colour) part.animate([{ backgroundColor: old.colour }, { backgroundColor: colour }], { duration: 400, easing: 'ease' });
   }
   // The colours laid out: the tray comes into sight and its colours arrive in turn. Put
-  // away, a picture of it fades where it stood, as the page closes over the place.
+  // away, a picture of it fades where it stood, as the page closes over the place. From one
+  // collection to another, it does both.
   const laid = document.querySelector('#shelf-body .palette');
-  if (laid && !tray) {
+  const moved = laid?.closest('.band').dataset.id !== trayOf;
+  if (laid && moved) {
     laid.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease' });
+    // (It keeps under its collection's name, if that is on its way to another place.)
+    const head = laid.previousElementSibling;
+    const by = (was.get(nameOf(head, all))?.box.top ?? NaN) - (laid.getBoundingClientRect().top + head.offsetTop - laid.offsetTop); // (not where the name is drawn: it has set off already)
+    if (Math.abs(by) > 0.5) laid.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 460, easing: SOFT });
     [...laid.children].forEach((swatch, n) => swatch.animate([{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 60 + n * 24, easing: SOFT, fill: 'backwards' }));
-  } else if (tray && !laid && seen(trayBox)) {
+  }
+  if (tray && moved && seen(trayBox)) {
     const ghost = tray.cloneNode(true);
     ghost.inert = true;
     Object.assign(ghost.style, { position: 'fixed', left: trayBox.left + 'px', top: trayBox.top + 'px', margin: '0', pointerEvents: 'none' });
@@ -2354,33 +2362,35 @@ function dragRailShelf(held, down, now) {
 
 let shelvesFolded = localStorage.getItem('shelves') === 'folded'; // the list is folded away
 
-/** The list opens and closes by its height, so what is under it on the rail moves with it,
-    and its names fade as it does: in a little after it begins to open, and out before it has
-    closed. `draw` draws the rail as it is to be. One begun while another runs carries on
-    from where that one had come to. */
-let shelvesSliding = null;
+/** The list opens from its top down: its height grows, so what is under it on the rail moves
+    with it, and its names come in one after another, each settling down into its place. It
+    closes the other way, the last name first. `draw` draws the rail as it is to be. One begun
+    while another runs carries on from where that one had come to. */
+let shelvesSliding = null; // ends the movement under way, while there is one
 function slideShelves(draw) {
   const list = $('rail-shelves');
-  const was = list.hidden ? { height: 0, opacity: 0 } : { height: list.getBoundingClientRect().height, opacity: Number(getComputedStyle(list).opacity) };
-  shelvesSliding?.cancel();
-  shelvesSliding = null;
+  const high = list.hidden ? 0 : list.getBoundingClientRect().height;
+  const seen = list.hidden ? [] : [...list.children].map((row) => Number(getComputedStyle(row).opacity));
+  shelvesSliding?.();
   draw();
   if (!wide || !collections.length || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const opening = !shelvesFolded;
   list.hidden = false; // (still to be seen while it closes)
   const full = list.getBoundingClientRect().height;
-  const from = { height: was.height + 'px', opacity: was.opacity };
-  const frames = opening
-    ? [from, { opacity: was.opacity, offset: 0.2 }, { height: full + 'px', opacity: 1 }]
-    : [from, { opacity: 0, offset: 0.6 }, { height: '0px', opacity: 0 }];
-  const run = list.animate(frames, { duration: opening ? 300 : 220, easing: opening ? SOFT : 'ease' });
-  shelvesSliding = run;
-  const done = () => {
-    if (shelvesSliding !== run) return;
+  const rows = [...list.children];
+  const apart = Math.min(opening ? 32 : 18, 220 / rows.length); // (a long list takes no longer than a short one)
+  const last = (rows.length - 1) * apart;
+  const at = (shown) => ({ opacity: shown, transform: `translateY(${(shown - 1) * 8}px)` });
+  const runs = rows.map((row, n) => row.animate([at(seen[n] ?? (opening ? 0 : 1)), at(opening ? 1 : 0)], { duration: opening ? 320 : 140, delay: opening ? n * apart : last - n * apart, easing: opening ? SOFT : 'ease', fill: 'both' }));
+  // (Closing, the height waits for the last name to have all but gone, so that none is cut.)
+  runs.push(list.animate([{ height: high + 'px' }, { height: (opening ? full : 0) + 'px' }], { duration: opening ? last + 320 : last + 40, delay: opening ? 0 : 100, easing: opening ? SOFT : 'ease-in-out', fill: 'both' }));
+  const done = (shelvesSliding = () => {
+    if (shelvesSliding !== done) return;
     shelvesSliding = null;
     list.hidden = shelvesFolded && collections.length > 0;
-  };
-  run.finished.then(done, done);
+    runs.forEach((run) => run.cancel());
+  });
+  Promise.allSettled(runs.map((run) => run.finished)).then(done);
 }
 
 function drawRailShelves() {
@@ -7488,13 +7498,13 @@ const WELCOME = [
 ];
 
 /** The picture of a step: the light one or the dark one, as the app is. */
-function welcomePicture(name) {
+function welcomePicture(name, kind = 'webp') {
   const made = el('picture', 'welcome-picture');
   const dark = el('source');
   dark.media = '(prefers-color-scheme: dark)';
-  dark.srcset = `welcome/${name}-dark.png`;
+  dark.srcset = `welcome/${name}-dark.${kind}`;
   const light = el('img');
-  light.src = `welcome/${name}-light.png`;
+  light.src = `welcome/${name}-light.${kind}`;
   light.alt = '';
   made.append(dark, light);
   return made;
@@ -7512,7 +7522,7 @@ function welcomeFilm(name) {
   const made = el('div', 'welcome-film');
   const stage = el('div', 'welcome-stage');
   const piece = (file, box) => {
-    const part = welcomePicture(`${name}-${file}`);
+    const part = welcomePicture(`${name}-${file}`, 'png');
     part.className = 'welcome-piece';
     if (box) Object.assign(part.lastChild.style, { left: box[0] + 'px', top: box[1] + 'px', width: box[2] + 'px', height: box[3] + 'px' });
     part.lastChild.decode?.().catch(() => {}); // (ready before it is shown, so that it does not come a frame late)
