@@ -1660,6 +1660,9 @@ body[data-view='home'] #shelf-head {
   letter-spacing: -0.015em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  /* (Its lines are closer than its letters are tall: room for the tail of a "y" on the last.) */
+  margin-bottom: -0.12em;
+  padding-bottom: 0.12em;
 }
 
 /* The tile's last line: who wrote it and what it is, and at its right how far you are. It is
@@ -3180,6 +3183,7 @@ body[data-view='collections'] .card-shelf {
 .menu-icon[data-icon='down'] { mask-image: url(icons/alt-arrow-down-linear.svg); }
 .menu-icon[data-icon='image'] { mask-image: url(icons/image-plus.svg); }
 .menu-icon[data-icon='unpaper'] { mask-image: url(icons/trash-bin-minimalistic-linear.svg); }
+.menu-icon[data-icon='pen-line'] { mask-image: url(icons/pen-linear.svg); }
 /* The dialog that adds to the library. A veil dims the window, and in the middle of it the
    dialog: a menu's surface, larger. In it a field for a link with its button, a line saying
    there is another way, and a place to drop files with a button that chooses them. */

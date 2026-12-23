@@ -7175,11 +7175,8 @@ function settings() {
     sync();
     if (moved.why) window.api.library.notify(moved.why);
   });
-  // The wallpaper: its name, a button that asks for a picture, one that lets it go, and how it is drawn
-  // (wallpaper.js). With none there is nothing to let go of or to draw, and neither those nor
-  // the small picture of it are there.
-  const paper = el('div', 'set-buttons');
-  const paperButton = (name, icon, run) => {
+  /** A round button that holds only a mark, with its name in a tip. */
+  const markButton = (name, icon, run) => {
     const made = pill('', run, 'set-button round');
     made.dataset.tip = name;
     made.setAttribute('aria-label', name);
@@ -7188,25 +7185,26 @@ function settings() {
     made.append(mark);
     return made;
   };
+  // The wallpaper: its name, a button that asks for a picture, one that lets it go, and how it is drawn
+  // (wallpaper.js). With none there is nothing to let go of or to draw, and neither those nor
+  // the small picture of it are there.
+  const paper = el('div', 'set-buttons');
   const paperShown = wallpaper.preview();
   const drawn = row('Effect', strip(wallpaper.EFFECTS, wallpaper.effect, wallpaper.setEffect));
-  const unpaper = paperButton('Remove image', 'unpaper', async () => (await wallpaper.clear(repaper), sync()));
+  const unpaper = markButton('Remove image', 'unpaper', async () => (await wallpaper.clear(repaper), sync()));
   const repaper = (run) => papering(() => (run(), sync()), [paperShown, drawn, paperName, unpaper]);
   const paperName = el('span', 'set-value paper-name');
-  paper.append(paperName, paperButton('Choose image', 'image', async () => (await wallpaper.choose(repaper), sync())), unpaper);
+  paper.append(paperName, markButton('Choose image', 'image', async () => (await wallpaper.choose(repaper), sync())), unpaper);
   syncs.push(() => {
     if (papered) return; // (while they are going they are there)
     paperShown.hidden = drawn.hidden = paperName.hidden = unpaper.hidden = !wallpaper.on();
     if (wallpaper.on()) paperName.textContent = wallpaper.name();
   });
   // The day's goal: what it is, and beside that the button that opens its dialog.
-  const aimed = el('button', 'set-button', 'Change…');
-  aimed.type = 'button';
-  aimed.addEventListener('click', openGoal);
   const aims = el('span', 'set-value');
   syncs.push(() => (aims.textContent = span(goal * 60)));
   const aim = el('div', 'set-buttons');
-  aim.append(aims, aimed);
+  aim.append(aims, markButton('Change goal', 'pen-line', openGoal));
   const places = el('div', 'set-buttons');
   places.append(reveal, mover);
 
