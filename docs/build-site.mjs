@@ -12,13 +12,13 @@ function copy(source, path = source) {
   mkdirSync(dirname(out + path), { recursive: true });
   copyFileSync(source, out + path);
 }
-for (const file of ['site.css', 'site.js', 'books.js', 'shelf.js', 'moby-dick.webp',
+for (const file of ['site.css', 'site.js', 'books.js', 'shelf.js', 'moby-dick.webp', 'share.jpg',
   'reader.css', 'reader.js', 'annotations.js', 'discussions.js']) {
   copy('docs/site/' + file, file);
 }
 for (const shot of ['home', 'library']) {
   for (const mode of ['light', 'dark']) {
-    const file = shot + '-' + mode + '.png';
+    const file = shot + '-' + mode + '.webp';
     copy('docs/' + file, file);
   }
 }

@@ -31,6 +31,8 @@ Run it again after an app release to update the version and download link.
   excerpts. Each source number in `books.js` links to its Project Gutenberg edition.
 - The Home and Library pictures come from the project README. Reader and Book
   chat use the same window and a sample of *Moby-Dick*. The conversation is an example.
+  The sky behind them is [this photo](https://www.pexels.com/photo/white-clouds-2217366/)
+  from Pexels, free to use.
 - Check a spine, drag the cover, open the excerpt and switch paper tones. The arrow
   keys select books, Enter reads and Escape returns to the shelf. With WebGL off,
   each spine opens an excerpt directly.

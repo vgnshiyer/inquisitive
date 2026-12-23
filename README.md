@@ -11,8 +11,8 @@ you are reading, using a subscription or key you already have.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
-    <img src="docs/home-light.png" alt="Home in Inquisitive with the sidebar collapsed: the book to carry on with standing first, with two others you have started after it, this week's reading against a daily goal, one of your highlights, and what was added lately" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.webp">
+    <img src="docs/home-light.webp" alt="Home in Inquisitive with a sky for its wallpaper, the sidebar as glass over it: the book to carry on with standing first, with two others you have started after it, this week's reading against a daily goal, one of your highlights, and what was added lately" width="860">
   </picture>
 </p>
 
@@ -38,8 +38,8 @@ you are reading, using a subscription or key you already have.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.png">
-    <img src="docs/library-light.png" alt="The Library in Inquisitive as a list with the sidebar collapsed: each row gives the title and author, the kind and length, the collection, when it was last read, and a ring showing how far you have read" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.webp">
+    <img src="docs/library-light.webp" alt="The Library in Inquisitive as a list: each row gives the title and author, the collection, when it was last read, and a ring showing how far you have read" width="860">
   </picture>
 </p>
 
