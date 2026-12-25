@@ -94,6 +94,11 @@ const daysSince = (time) => Math.round((new Date().setHours(0, 0, 0, 0) - new Da
 // arrive a moment after the window opens (see the foot of this file) and are kept as they
 // change (save).
 const SAMPLING = new URLSearchParams(location.search).has('sample');
+// The window is glass, but in a run off the screen (main.js), and the desktop shows through
+// it unless that is turned off in Settings: then the page lays its own ground over it.
+const GLASS = new URLSearchParams(location.search).has('glass');
+let glazed = GLASS && localStorage.getItem('glass') !== 'off';
+document.documentElement.toggleAttribute('data-glass', glazed);
 const past = (days) => (days == null ? undefined : Date.now() - days * DAY);
 let items = SAMPLING ? SAMPLE.map((item) => ({ ...item, added: past(item.added), opened: past(item.opened), finished: past(item.finished) })) : [];
 if (!SAMPLING) collections.length = 0;
@@ -645,7 +650,7 @@ function choose(id, shelf = null) {
 // to settle, to be felt more than seen. A page arrives when you turn to it from another, when you come
 // back to the library from reading, and when the app opens; not when it is drawn again
 // where it stands (a book added, a filter chosen), which would be a flicker.
-const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .card:not(.tile .card, .timeline .card), .tile, .band-none, .set-head, .set-sub, .set-lead, .set-sample, .mock, .set-row, .set-prompts, .set-foot, .isle, .begin > *)';
+const ARRIVING = '#heading, #heading-under, #heading-side > *, #shelf-body :is(.cards-head, .band-head, .card:not(.tile .card, .timeline .card), .tile, .band-none, .set-head, .set-sub, .set-lead, .set-sample, .set-row, .set-prompts, .set-foot, .isle, .begin > *)';
 
 function arrive() {
   rise(ARRIVING);
@@ -739,67 +744,6 @@ function rise(which) {
     }
     part.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(line, 6) * 40, easing: SOFT, fill: 'backwards' });
   }
-}
-
-/** The wallpaper comes, goes, or gives way to another, as one movement: the window as it was
-    fades into the window as it now is (style.css, data-papering), and on Settings' page the
-    small picture (`shown`, with what else is only there when there is a wallpaper) is
-    uncovered from its top by what stands under it moving down, or covered again. Nothing
-    passes over anything: what is uncovered shows just as far as the rest has moved. */
-const PAPERING = { duration: 520, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'both' }; // (style.css has the same for the window)
-let papered = null; // ends the movement under way, while there is one
-let paperFade = null; // and the window's own fade
-
-function papering(change, shown) {
-  papered?.();
-  const root = document.documentElement;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition || document.hidden) return change();
-  const page = $('library');
-  const parts = [...document.querySelectorAll('.settings > .set > :not(.set-rows), .settings .set-row, .settings > .set-foot')];
-  const places = () => parts.map((part) => part.getBoundingClientRect());
-  const was = places();
-  // What stands beside those of `shown` that are not lines of the page (the buttons in a row).
-  const beside = [...new Set(shown.filter((part) => !parts.includes(part)).flatMap((part) => [...part.parentElement.children]))].filter((part) => !shown.includes(part));
-  const lefts = beside.map((part) => part.getBoundingClientRect().left);
-  const from = page.scrollTop;
-  const there = shown.map((part) => !part.hidden);
-  root.dataset.papering = '';
-  const fade = (paperFade = document.startViewTransition(() => {
-    change();
-    const comes = shown.filter((part, n) => !part.hidden && !there[n]);
-    const goes = shown.filter((part, n) => part.hidden && there[n]);
-    if (!comes.length && !goes.length) return; // (one picture for another: nothing moves)
-    root.dataset.papering = 'moves';
-    const now = places();
-    const across = beside.map((part, n) => lefts[n] - part.getBoundingClientRect().left);
-    // What goes stays until it has been covered.
-    goes.forEach((part) => (part.hidden = false));
-    if (goes.length) page.scrollTop = from;
-    const coming = comes.length > 0;
-    const moves = [];
-    const move = (part, frames) => moves.push(part.animate(coming ? frames : frames.reverse(), PAPERING));
-    let by = 0; // how far what is above has moved: what is uncovered goes with it
-    parts.forEach((part, n) => {
-      const changes = comes.includes(part) || goes.includes(part);
-      if (!changes) by = coming ? was[n].top - now[n].top : now[n].top - was[n].top;
-      if (changes) move(part, [{ transform: `translateY(${by}px)`, clipPath: 'inset(0 0 100% 0 round var(--card-radius))' }, { transform: 'none', clipPath: 'inset(0 0 0 0 round var(--card-radius))' }]);
-      else if (Math.abs(by) > 0.5) move(part, [{ transform: `translateY(${by}px)` }, { transform: 'none' }]);
-    });
-    // In the row, the button that stays goes across to make room, and then the others show.
-    for (const part of shown) if (!parts.includes(part)) move(part, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1, offset: 1 }].map((frame) => (coming ? frame : { ...frame, offset: 1 - frame.offset })));
-    beside.forEach((part, n) => move(part, coming ? [{ transform: `translateX(${across[n]}px)` }, { transform: 'none' }] : [{ transform: `translateX(${-across[n]}px)` }, { transform: 'none' }]));
-    const done = (papered = () => {
-      if (papered !== done) return;
-      papered = null;
-      goes.forEach((part) => (part.hidden = true));
-      moves.forEach((one) => one.cancel());
-    });
-    Promise.allSettled(moves.map((one) => one.finished)).then(done);
-    setTimeout(done, PAPERING.duration + 200); // (a window that is not being drawn does not finish a movement)
-  }));
-  const over = () => paperFade === fade && delete root.dataset.papering; // (another may have begun)
-  fade.ready.catch(() => {}); // (not shown, in a window that is not being drawn: the change is made all the same)
-  fade.finished.then(over, over);
 }
 
 // (The opening says when it begins to uncover the window: opening.js.)
@@ -5685,6 +5629,24 @@ function wear() {
   turn();
 }
 
+/** The window turns to glass, or back to plain ground, fading over as one paper does to another. */
+function glaze(on) {
+  const root = document.documentElement;
+  glazed = on;
+  localStorage.setItem('glass', on ? 'on' : 'off');
+  const change = () => root.toggleAttribute('data-glass', glazed);
+  if (!document.startViewTransition || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  fading?.skipTransition();
+  root.dataset.fade = 'glass';
+  const fade = (fading = document.startViewTransition(change));
+  const done = () => {
+    if (fading !== fade) return;
+    fading = null;
+    delete root.dataset.fade;
+  };
+  fade.finished.then(done, done);
+}
+
 let tone = ''; // the paper now worn is a 'light' one or a 'dark' one
 let turning = null; // a PDF's pages are being turned over for the other
 
@@ -6778,14 +6740,14 @@ function relinked(now) {
 const offering = () => (linked?.providers ?? []).filter((p) => p.enabled && p.models.length);
 
 /** The models to choose from, in a menu hung from a button: each connection's under its
-    name, the one in use marked. The one chosen is the model in use from then on, everywhere. */
+    name and set in from it, the one in use marked. The one chosen is the model in use from then on, everywhere. */
 function pickModel(at, frame) {
   if (menu?.owner === at) return closeMenu();
   const entries = [];
   let heading = null;
   for (const p of offering()) {
     if (p.name !== heading) entries.push((heading = p.name)); // (models added from the same place stand under one heading)
-    for (const m of p.models) entries.push({ name: m.name, on: linked.model?.provider === p.id && linked.model.id === m.id, run: () => window.api.connections.model(p.id, m.id).then(relinked) });
+    for (const m of p.models) entries.push({ name: m.name, indent: 1, on: linked.model?.provider === p.id && linked.model.id === m.id, run: () => window.api.connections.model(p.id, m.id).then(relinked) });
   }
   openMenu(entries, at, true, frame);
 }
@@ -7166,6 +7128,16 @@ function settings() {
       button.replaceChildren(el('span', 'icon'));
     },
   );
+  const pane = el('button', 'switch');
+  pane.id = 'glass-switch';
+  pane.type = 'button';
+  pane.setAttribute('role', 'switch');
+  pane.setAttribute('aria-label', 'Transparent window');
+  pane.addEventListener('click', () => {
+    glaze(!glazed);
+    sync();
+  });
+  syncs.push(() => pane.setAttribute('aria-checked', String(glazed)));
   const reveal = el('button', 'set-button', 'Show in Finder');
   reveal.type = 'button';
   reveal.addEventListener('click', () => window.api.settings.reveal());
@@ -7195,21 +7167,6 @@ function settings() {
     made.append(mark);
     return made;
   };
-  // The wallpaper: its name, a button that asks for a picture, one that lets it go, and how it is drawn
-  // (wallpaper.js). With none there is nothing to let go of or to draw, and neither those nor
-  // the small picture of it are there.
-  const paper = el('div', 'set-buttons');
-  const paperShown = wallpaper.preview();
-  const drawn = row('Effect', strip(wallpaper.EFFECTS, wallpaper.effect, wallpaper.setEffect));
-  const unpaper = markButton('Remove image', 'unpaper', async () => (await wallpaper.clear(repaper), sync()));
-  const repaper = (run) => papering(() => (run(), sync()), [paperShown, drawn, paperName, unpaper]);
-  const paperName = el('span', 'set-value paper-name');
-  paper.append(paperName, markButton('Choose image', 'image', async () => (await wallpaper.choose(repaper), sync())), unpaper);
-  syncs.push(() => {
-    if (papered) return; // (while they are going they are there)
-    paperShown.hidden = drawn.hidden = paperName.hidden = unpaper.hidden = !wallpaper.on();
-    if (wallpaper.on()) paperName.textContent = wallpaper.name();
-  });
   // The day's goal: what it is, and beside that the button that opens its dialog.
   const aims = el('span', 'set-value');
   syncs.push(() => (aims.textContent = span(goal * 60)));
@@ -7398,14 +7355,8 @@ function settings() {
       '',
       null,
       row('Appearance', look),
+      ...(GLASS ? [row('Transparent window', pane)] : []),
       row('Location', places, { more: () => about?.folder ?? '' }),
-    ),
-    part(
-      'Wallpaper',
-      '',
-      paperShown,
-      row('Picture', paper, { more: wallpaper.why }),
-      drawn,
     ),
     part(
       'Text',
@@ -7809,9 +7760,6 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   if (palette && !e.target.closest('.palette, .band-dot')) (palette = null), gliding(drawShelf);
 });
-
-// The wallpaper, if one is kept.
-wallpaper.load().then(() => tab.settings && settled?.());
 
 // The library arrives from the main process; then the first page can be drawn.
 (SAMPLING ? Promise.resolve(null) : window.api.library.load()).then(async (library) => {

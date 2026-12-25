@@ -31,7 +31,7 @@ One icon is from another set: books-phosphor.svg is "books" from Phosphor Icons 
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-Three icons are from Lucide (https://lucide.dev), used under the ISC licence (https://github.com/lucide-icons/lucide/blob/main/LICENSE): bookmark-check.svg is "bookmark-check", drawn with a line of 1.75 where Lucide's is 2, and in bookmark-check-filled.svg its bookmark is filled with the tick cut out of it; image-plus.svg is based on "image-plus", with rounder corners and the same line.
+Two icons are from Lucide (https://lucide.dev), used under the ISC licence (https://github.com/lucide-icons/lucide/blob/main/LICENSE): bookmark-check.svg is "bookmark-check", drawn with a line of 1.75 where Lucide's is 2, and in bookmark-check-filled.svg its bookmark is filled with the tick cut out of it.
 
     ISC License
 

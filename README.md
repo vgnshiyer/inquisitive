@@ -12,7 +12,7 @@ you are reading, using a subscription or key you already have.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.webp">
-    <img src="docs/home-light.webp" alt="Home in Inquisitive with a sky for its wallpaper, the sidebar as glass over it: the book to carry on with standing first, with two others you have started after it, this week's reading against a daily goal, one of your highlights, and what was added lately" width="860">
+    <img src="docs/home-light.webp" alt="Home in Inquisitive, a window of glass on a desktop of pink clouds: the book to carry on with standing first, with two others you have started after it, this week's reading against a daily goal, one of your highlights, and what was added lately" width="860">
   </picture>
 </p>
 
@@ -30,8 +30,8 @@ you are reading, using a subscription or key you already have.
   sort what is loose.
 - **Home and Finished.** Home shows what to carry on with and how long you have read this
   week. Finished is a timeline of what you completed, month by month.
-- **A wallpaper, if you want one.** A picture of your own behind the library, with the
-  sidebar as glass over it.
+- **A window of glass.** Your desktop shows softly through the library's ground and its
+  sidebar, or not, as you like.
 - **Chat beside the page.** Ask about the book that is open. The model reads the book
   itself: it can look at the contents, read a chapter, search, see where you are, and go
   through your highlights. Chats are kept per book.

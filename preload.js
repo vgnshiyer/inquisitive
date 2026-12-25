@@ -20,18 +20,6 @@ contextBridge.exposeInMainWorld('api', {
     move: (into) => ipcRenderer.invoke('settings:move', into),
   },
 
-  // The wallpaper: a picture behind the library (wallpaper.js).
-  wallpaper: {
-    /** The one kept: { name, bytes }, or null. */
-    load: () => ipcRenderer.invoke('wallpaper:load'),
-    /** Asks for a picture: { name, bytes }, { why } (it could not be read) or null (nothing chosen). It is not kept until `keep`. */
-    choose: (file) => ipcRenderer.invoke('wallpaper:choose', file),
-    /** Keeps the one last chosen, once it has been shown to be a picture. */
-    keep: () => ipcRenderer.send('wallpaper:keep'),
-    /** Lets it go. */
-    clear: () => ipcRenderer.send('wallpaper:clear'),
-  },
-
   // A newer version of the app: whether there is one, getting it, and its notes.
   update: {
     /** The newer version's number ('0.2.4'), or '' when this is the latest (or nobody could be asked). */
