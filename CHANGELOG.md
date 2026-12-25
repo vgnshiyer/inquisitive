@@ -2,6 +2,15 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.27 - 2026-12-24
+
+A window of glass, in place of the wallpaper.
+
+- Window: your desktop shows softly through the library's ground and its sidebar, under a fine grain. The boxes, the pages and what you read stay solid.
+- Settings: “Transparent window” turns that off and on.
+- Settings: the wallpaper is gone. If you had chosen a picture, it is no longer shown.
+- Models: in the list of models, each one is set in under the name of its provider.
+
 ## 0.2.26 - 2026-12-22
 
 Collections open more gracefully, and the welcome has new pictures.
