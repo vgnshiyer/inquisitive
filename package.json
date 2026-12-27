@@ -23,6 +23,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@earendil-works/pi-agent-core": "1.6.1",
     "@earendil-works/pi-ai": "1.6.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource-variable/literata": "^5.3.0",

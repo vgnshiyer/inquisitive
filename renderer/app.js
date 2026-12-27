@@ -451,15 +451,15 @@ function closeMenu() {
 /** Open a menu. Of its entries, a string is a group's label, null is a dividing line, and
     the rest are things to choose: { name, run } with, if wanted, an icon, a collection's
     colour (hue; null for none), a lead (a number before the name), a page (a number after
-    it, at the row's end), on (it is the current choice), tick, danger, or indent (how deep
-    it is nested). `at` is a button to hang the
+    it, at the row's end), on (it is the current choice), tick, danger, face (what its name is
+    set in), or indent (how deep it is nested). `at` is a button to hang the
     menu from, or the point { x, y }
     to open it at. A long menu is only so tall, and scrolls, opening at the current choice.
     Hung from a button it has its right edge on the button's; or, if the button is part of a
     `frame` (the chat's field), its left edge on the frame's, and it stands clear of the frame. */
 function openMenu(entries, at, long, frame) {
   closeMenu();
-  closePanel();
+  if (!(at instanceof Element && panel?.contains(at))) closePanel(); // (one of the panel's own menus opens over it)
   closeFind();
   closeLights();
   const node = el('div', long ? `menu ${long === true ? 'long' : long}` : 'menu');
@@ -488,7 +488,9 @@ function openMenu(entries, at, long, frame) {
       }
       if (entry.indent) item.style.paddingLeft = 7 + 14 * entry.indent + 'px'; // one nested under another
       if (entry.lead) item.append(el('span', 'menu-lead', entry.lead));
-      item.append(el('span', 'menu-name', entry.name));
+      const name = el('span', 'menu-name', entry.name);
+      if (entry.face) name.style.fontFamily = entry.face;
+      item.append(name);
       if (entry.page !== undefined) item.append(el('span', 'menu-page', entry.page));
       if (entry.tick) item.append(icon('tick', 'menu-icon'));
       item.addEventListener('click', () => {
@@ -5275,10 +5277,13 @@ function wrote() {
 }
 
 // The notes keep their places as the page changes shape: the text is set anew, the window
-// changes size, a section's words or pictures arrive.
-const shaped = new ResizeObserver(layNotes);
+// changes size, a section's words or pictures arrive. (Done at once, before that shape is
+// painted: a frame later, the highlights would be seen where their words had been.)
+const shaped = new ResizeObserver(layNow);
 shaped.observe($('page'));
 shaped.observe($('reading'));
+// A face that comes late moves the words too, and may leave the page the size it was.
+document.fonts.addEventListener('loadingdone', layNotes);
 
 // ---------- looking up a word ----------
 // A word, a name or a short phrase that is selected (or highlighted) can be looked up: the
@@ -5591,7 +5596,14 @@ window.api.onPointer((now) => {
 // The themes are the reader's own (their colours are in style.css). Until one is chosen the
 // reader wears what the app wears.
 const THEMES = [['white', 'White'], ['light', 'Light'], ['sepia', 'Sepia'], ['dusk', 'Dusk'], ['dark', 'Dark'], ['black', 'Black']];
-const FACES = [['sans', 'Sans', 'var(--font)'], ['serif', 'Serif', 'var(--font-serif)']];
+// (The two sans, then the two serifs. Each has with it the face that highlights are quoted
+// in, away from the page: a sans when the page is set in one, the titles' serif when not.)
+const FACES = [
+  ['sans', 'Schibsted Grotesk', 'var(--font)', 'var(--font)'],
+  ['atkinson', 'Atkinson Hyperlegible', 'var(--font-atkinson)', 'var(--font)'],
+  ['serif', 'Literata', 'var(--font-serif)', 'var(--font-title)'],
+  ['iowan', 'Iowan Old Style', 'var(--font-iowan)', 'var(--font-title)'],
+];
 const SIZE = { least: 14, most: 24 };
 const SPACINGS = [['tight', 'Tight', 1.5], ['normal', 'Normal', 1.7], ['loose', 'Loose', 1.9]];
 const WIDTHS = [['narrow', 'Narrow', 540, 620], ['normal', 'Normal', 620, 760], ['wide', 'Wide', 720, 920]]; // a column of text, then a PDF's sheet
@@ -5701,6 +5713,41 @@ function turn() {
 // The app's own light and dark follow the system, which can change while the app is open.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', wear);
 
+const faceNow = () => FACES.find(([id]) => id === setting.face) ?? FACES[0];
+
+/** The button that chooses the typeface, in the text panel and on the settings page: it says
+    the one in force, in that face, and opens a menu of them all, each in its own. `chosen`
+    is run after a choice, and `wide` is the class of a menu with a width of its own. */
+function faceButton(className, chosen, wide) {
+  const made = el('button', className);
+  made.type = 'button';
+  const name = el('span');
+  const arrow = el('span', 'menu-icon');
+  arrow.dataset.icon = 'down';
+  made.append(name, arrow);
+  made.show = () => {
+    name.textContent = faceNow()[1];
+    name.style.fontFamily = faceNow()[2];
+    made.setAttribute('aria-label', 'Typeface: ' + faceNow()[1]);
+  };
+  made.show();
+  made.addEventListener('click', () => {
+    if (menu?.owner === made) return closeMenu();
+    openMenu(FACES.map(([id, label, face]) => ({
+      name: label,
+      face,
+      on: id === faceNow()[0],
+      run: () => {
+        setting.face = id;
+        setText();
+        made.show();
+        chosen?.();
+      },
+    })), made, wide);
+  });
+  return made;
+}
+
 /** Sets the text as `setting` says. What was being read stays where it was in the window. */
 function setText() {
   const reading = $('reading');
@@ -5708,8 +5755,8 @@ function setText() {
   const at = room() > 0 ? reading.scrollTop / room() : 0;
   const place = book?.ready ? placeNow() : null; // in a real book, the very line
   const root = document.documentElement.style;
-  root.setProperty('--read-font', (FACES.find(([id]) => id === setting.face) ?? FACES[0])[2]);
-  root.setProperty('--lights-font', setting.face === 'serif' ? 'var(--font-title)' : 'var(--font)'); // highlights quoted on Home and on the sheet: in sans when the page is
+  root.setProperty('--read-font', faceNow()[2]);
+  root.setProperty('--lights-font', faceNow()[3]);
   root.setProperty('--read-size', setting.size + 'px');
   root.setProperty('--read-leading', (SPACINGS.find(([id]) => id === setting.spacing) ?? SPACINGS[1])[2]);
   const width = WIDTHS.find(([id]) => id === setting.width) ?? WIDTHS[1];
@@ -5718,6 +5765,7 @@ function setText() {
   pace(); // scrolling, or pages
   if (place) seek(place);
   else reading.scrollTop = at * room();
+  if (place && !book.leaf) layNow(); // the highlights go with their words, in the same frame (in pages, setLeaf has seen to it)
   redraw(); // a PDF's pages, at their new width
   wear();
   localStorage.setItem('text', JSON.stringify(setting));
@@ -5734,6 +5782,7 @@ function drawPanel() {
     const head = el('div', 'panel-head');
     head.append(el('span', '', name));
     if (value != null) head.append(el('span', typeof value === 'number' ? 'panel-value' : '', value)); // a number, in the mono
+    if (choices instanceof Element) return [head, choices];
     const row = el('div', strip);
     row.append(...choices);
     return [head, row];
@@ -5762,11 +5811,6 @@ function drawPanel() {
   };
   const held = panel.contains(document.activeElement) ? [...panel.querySelectorAll('button')].indexOf(document.activeElement) : -1;
   const keep = () => held >= 0 && panel.querySelectorAll('button')[held]?.focus(); // the keyboard keeps its place
-  const faces = FACES.map(([id, label, family]) => {
-    const made = choice(label, setting.face === id, () => (setting.face = id));
-    made.style.fontFamily = family;
-    return made;
-  });
   // With none chosen, the one the app is wearing is the one worn.
   const worn = setting.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   // Choosing a theme leaves the panel as it is, bar the ring and the name, so that it changes
@@ -5792,7 +5836,7 @@ function drawPanel() {
   if (open?.kind === 'pdf') return panel.replaceChildren(...theme, ...width), keep();
   panel.replaceChildren(
     ...theme,
-    ...group('Typeface', null, faces),
+    ...group('Typeface', null, faceButton('face-pick', null, 'faces')),
     ...group('Size', setting.size, [step(-1, 'Smaller text', 'seg-small'), step(1, 'Larger text', 'seg-large')]),
     ...group('Spacing', null, SPACINGS.map(([id, label]) => choice(label, setting.spacing === id, () => (setting.spacing = id)))),
     ...width,
@@ -5835,7 +5879,7 @@ function openPanel() {
 textTool.addEventListener('click', () => (panel ? closePanel() : openPanel()));
 // A press anywhere else closes it, as does the window changing size or losing the keyboard.
 document.addEventListener('mousedown', (e) => {
-  if (panel && !panel.contains(e.target) && !textTool.contains(e.target)) closePanel();
+  if (panel && !panel.contains(e.target) && !textTool.contains(e.target) && !menu?.node.contains(e.target)) closePanel();
 }, true);
 window.addEventListener('blur', closePanel);
 window.addEventListener('resize', closePanel);
@@ -7124,7 +7168,7 @@ function settings() {
     return made;
   };
   /** One of the text's settings, as a strip. */
-  const text = (key, choices, dress) => strip(choices, () => setting[key], (id) => ((setting[key] = id), setText()), dress);
+  const text = (key, choices) => strip(choices, () => setting[key], (id) => ((setting[key] = id), setText()));
   /** A part of the page: its name, a line about it, something to show, and its rows, which
       stand side by side where the page is wide enough for two. */
   const part = (name, lead, shown, ...rows) => {
@@ -7326,7 +7370,7 @@ function settings() {
   });
 
   // The default model: one of those the switched-on connections offer, under each one's name.
-  const choose = el('button', 'set-button select');
+  const choose = el('button', 'set-button select model-pick');
   choose.type = 'button';
   const chosen = el('span');
   const arrow = el('span', 'menu-icon');
@@ -7396,6 +7440,8 @@ function settings() {
     syncs.push(() => (made.disabled = setting.size + by < SIZE.least || setting.size + by > SIZE.most));
     return made;
   };
+  const face = faceButton('set-button select', () => sync());
+  syncs.push(face.show);
   const size = el('div', 'seg');
   size.append(step(-1, 'Smaller text', 'seg-small'), step(1, 'Larger text', 'seg-large'));
 
@@ -7425,7 +7471,7 @@ function settings() {
       '',
       sample,
       row('Theme', dots, { value: () => THEMES.find(([id]) => id === worn())[1] }),
-      row('Typeface', text('face', FACES, (button, [, , family]) => (button.style.fontFamily = family))),
+      row('Typeface', face),
       row('Size', size, { value: () => String(setting.size), number: true }),
       row('Spacing', text('spacing', SPACINGS)),
       row('Width', text('width', WIDTHS)),

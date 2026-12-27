@@ -68,8 +68,10 @@
   --row: 46px; /* how tall a line of a list is */
   --card-wash: 7%; /* how much of its collection's colour a card in a grid takes: a hint of it */
   --rule-width: 1px; /* how thick a band's rule is */
-  --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other face */
-  --read-font: var(--font); /* the face of what is being read: --font or --font-serif */
+  --font-serif: 'Literata Variable', 'New York', ui-serif, Georgia, serif; /* the reader's other faces: a serif, */
+  --font-iowan: 'Iowan Old Style', var(--font-serif); /* a lighter, older one (it comes with macOS), */
+  --font-atkinson: 'Atkinson Hyperlegible Next Variable', var(--font); /* and a sans whose letters are hard to mistake for one another */
+  --read-font: var(--font); /* the face of what is being read: --font, or one of those three */
   --lights-font: var(--font-title); /* the face highlights are quoted in, away from the page: the titles' serif, or --font when what is read is set in sans (app.js) */
   --read-size: 17px; /* and its size */
   --read-leading: 1.7; /* its line height */
@@ -4905,6 +4907,31 @@ body[data-view='highlights'] #library {
   padding: 3px; /* the strip's own ground shows this far around the choice in force */
   border-radius: 999px; /* round at its ends, and a little shorter than a tab (32px) */
   background: var(--hover);
+}
+
+/* The typeface, in the panel: a button as wide as a strip and on the same ground, with the
+   name of the face in force, in that face, and an arrow. It opens a menu as wide as it is. */
+.face-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 32px;
+  margin-bottom: 11px;
+  padding: 0 11px 0 13px; /* (its name over the names in the menu) */
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+}
+
+.face-pick .menu-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--soft);
+}
+
+.menu.faces {
+  width: 210px;
 }
 
 /* The choice in force: one dark pill behind the names, which slides to the one chosen. The

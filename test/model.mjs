@@ -66,9 +66,9 @@ try {
 
   // 5. Settings names the same model, and its own menu still opens under its button, right edge on right edge.
   await run(`(showLibrary(), 0)`); await wait(1200); await app.tab('settings'); await wait(1200);
-  await run(`document.querySelector('.set-button.select:not(.voice-pick)').scrollIntoView({ block: 'center' })`); await wait(300);
-  const select = await box('.set-button.select:not(.voice-pick)'); await click('.set-button.select:not(.voice-pick)'); await wait(450);
+  await run(`document.querySelector('.set-button.model-pick').scrollIntoView({ block: 'center' })`); await wait(300);
+  const select = await box('.set-button.model-pick'); await click('.set-button.model-pick'); await wait(450);
   const under = await box('.menu');
-  show('5 in Settings', { says: await run(`document.querySelector('.set-button.select:not(.voice-pick)').textContent`), rows: await menu(), 'under its button': Math.round((under[1] - (select[1] + select[3])) * 10) / 10, 'right edges together': Math.abs(under[0] + under[2] - (select[0] + select[2])) < 0.5 });
+  show('5 in Settings', { says: await run(`document.querySelector('.set-button.model-pick').textContent`), rows: await menu(), 'under its button': Math.round((under[1] - (select[1] + select[3])) * 10) / 10, 'right edges together': Math.abs(under[0] + under[2] - (select[0] + select[2])) < 0.5 });
   show('logs', JSON.stringify(app.logs.slice(0, 4)));
 } finally { await app?.stop(); mock.close(); for (const f of ['assistant.json', 'connections.json']) rmSync(profile + '/' + f, { force: true }); }
