@@ -2,6 +2,14 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.29 - 2026-12-26
+
+Two more typefaces to read in.
+
+- Text: Iowan Old Style, a lighter and older serif, and Atkinson Hyperlegible, a sans whose letters are hard to mistake for one another, join the two there were. You choose from a menu, each name in its own letters, in the reader's text panel or in Settings.
+- Text: the typefaces go by their own names. Sans is Schibsted Grotesk, and Serif is Literata.
+- Highlights: they keep to their words when the typeface, size, spacing or width of the text changes. Read by scrolling, they showed for a moment over other words, and sometimes stayed there.
+
 ## 0.2.28 - 2026-12-26
 
 Books and articles can be read aloud.
