@@ -101,7 +101,7 @@ const Book = (() => {
       if (map) walk(map, 0);
     }
 
-    return { title: words(all(pack, 'title')[0]), author: all(pack, 'creator').map(words).filter(Boolean).join(', '), sections, toc, aside };
+    return { title: words(all(pack, 'title')[0]), author: all(pack, 'creator').map(words).filter(Boolean).join(', '), language: words(all(pack, 'language')[0]), sections, toc, aside };
   }
 
   /** Where a book keeps the picture on its cover, and what kind of picture it is: the one

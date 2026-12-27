@@ -26,6 +26,10 @@ you are reading, using a subscription or key you already have.
   themes from white to black.
 - **Highlights and notes.** Highlight in several colours and write notes in the margin.
   Home brings one of your highlights back each day.
+- **Reading aloud.** A book or an article is read to you from the page you are on, each word
+  marked as it is said, in one of six voices. Click a word to go on from there. A word you
+  look up can be heard too. The voices are fetched once (112 MB) and speak on your Mac.
+  They read English, and not PDFs yet.
 - **Collections.** Group items under a name and a colour, by hand or by letting the model
   sort what is loose.
 - **Home and Finished.** Home shows what to carry on with and how long you have read this
@@ -125,6 +129,7 @@ new". A version with no entry there is not released.
 | `assistant.js` | Signing in with ChatGPT, and asking it |
 | `connections.js` | Claude through Claude Code, API keys and local models |
 | `pi.js` | Asking a model through the pi libraries, tool use included |
+| `voice.js`, `voice/` | The voice that reads aloud: fetching it, how words are said, and [what it is made of](voice/CREDITS.md) |
 | `renderer/` | The window itself: library, reader, chat, settings |
 | `test/` | The off-screen tests and what they are held against |
 | `docs/` | The pictures on this page and the [website](docs/site/README.md), previewed with `npm run site` |

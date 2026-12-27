@@ -10,7 +10,7 @@
     "site:build": "node docs/build-site.mjs",
     "site": "npm run site:build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/site",
     "test": "node --test test/run.test.mjs",
-    "pack": "electron-packager . Inquisitive --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=me.vgnshiyer.inquisitive --out=dist --overwrite --ignore='^/design' --ignore='^/dist' --ignore='^/docs' --ignore='^/test' --ignore='/node_modules/@anthropic-ai/claude-agent-sdk-' --ignore='/node_modules/(@napi-rs|@google|@aws-sdk|@aws|@smithy|protobufjs|@protobufjs|@types)(/|$)'",
+    "pack": "electron-packager . Inquisitive --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=me.vgnshiyer.inquisitive --out=dist --overwrite --ignore='^/design' --ignore='^/dist' --ignore='^/docs' --ignore='^/test' --asar.unpack='**/*.{node,dylib}' --ignore='/node_modules/onnxruntime-node/(script|lib)(/|$)' --ignore='/node_modules/onnxruntime-node/bin/napi-v6/(linux|win32)(/|$)' --ignore='/node_modules/onnxruntime-node/bin/.*/libonnxruntime\\.[0-9]+\\.[0-9.]+\\.dylib$' --ignore='/node_modules/(adm-zip|global-agent)(/|$)' --ignore='/node_modules/@anthropic-ai/claude-agent-sdk-' --ignore='/node_modules/(@napi-rs|@google|@aws-sdk|@aws|@smithy|protobufjs|@protobufjs|@types)(/|$)'",
     "package": "npm run pack && codesign --force --deep --sign \"$(security find-identity -v -p codesigning | awk '/Developer ID Application/ { print $2; exit }' | grep . || echo -)\" dist/Inquisitive-darwin-arm64/Inquisitive.app",
     "release": "sh release.sh"
   },
@@ -30,6 +30,7 @@
     "@mozilla/readability": "^0.6.0",
     "dompurify": "^3.5.0",
     "marked": "18.3.0",
+    "onnxruntime-node": "1.31.1",
     "pdfjs-dist": "^6.5.438",
     "three": "0.187.0",
     "zod": "^4.6.7"

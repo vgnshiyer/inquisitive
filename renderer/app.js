@@ -142,7 +142,7 @@ const daysBack = (n) => {
 let spent = SAMPLING ? Object.fromEntries([12, 20, 41, 88, 0, 62, 35].map((minutes, n) => [dayOf(daysBack(n)), minutes * 60]).filter(([, seconds]) => seconds)) : {};
 let stirred = 0; // when you last did anything
 for (const sign of ['keydown', 'mousedown', 'mousemove', 'wheel', 'scroll']) window.addEventListener(sign, () => (stirred = Date.now()), { passive: true, capture: true });
-const attending = () => Boolean(open) && !document.hidden && document.hasFocus() && Date.now() - stirred < IDLE * 1000;
+const attending = () => Boolean(open) && ((!document.hidden && document.hasFocus() && Date.now() - stirred < IDLE * 1000) || Boolean(aloud?.on)); // (listening is reading, wherever you look)
 /** Adds to today's reading. */
 function count(seconds) {
   const day = dayOf(new Date());
@@ -462,7 +462,7 @@ function openMenu(entries, at, long, frame) {
   closePanel();
   closeFind();
   closeLights();
-  const node = el('div', long ? 'menu long' : 'menu');
+  const node = el('div', long ? `menu ${long === true ? 'long' : long}` : 'menu');
   node.setAttribute('role', 'menu');
   for (const entry of entries) {
     if (entry === null) {
@@ -3508,6 +3508,7 @@ function read(item) {
   save();
   $('place').textContent = Math.round(item.progress * 100) + '%';
   contentsTool.hidden = !item.chapters; // only what has chapters has contents (a real book says, once it is open)
+  listenTool.hidden = !item.file || item.kind === 'pdf'; // (and once it is open, if it is in a language there is no voice for)
   findTool.hidden = lightsTool.hidden = askTool.hidden = !item.file; // a stand-in has no words of its own to look through, to highlight, or to ask about
   wear();
   zone = 'none';
@@ -3570,6 +3571,7 @@ async function bind(item) {
   pace(); // read by scrolling, or in pages
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, mine.sheet]; // the book's own styling, such of it as is kept
   contentsTool.hidden = !shape.toc.length;
+  listenTool.hidden = !listenable(shape);
   item.sections = parts.length;
   const at = item.at ?? { section: 0, part: 0 };
   await around(Math.min(at.section, parts.length - 1));
@@ -3812,6 +3814,8 @@ function note() {
 /** Puts a real book away, noting where you were. */
 function shut() {
   closeChat();
+  stopUttering();
+  closeAloud();
   if (!book) return;
   note();
   closeFind();
@@ -3852,6 +3856,7 @@ const NUMBER = /^[[(]?[\w*†‡§¶‖#]{1,6}[\])]?[.:]?$/; // a way back that 
 
 function closeNote() {
   if (!noter) return;
+  if (noter.node.querySelector('.hear')) stopUttering();
   noter.node.remove();
   noter.shut?.(); // (a looked-up meaning still being asked for is called off: see lookUp)
   noter = null;
@@ -5068,12 +5073,13 @@ function openPicker(range, place, light, within) {
     node.append(swatch);
   }
   node.append(el('span', 'picker-line'), tool('pen', light?.note ? 'Edit note' : 'Add a note', () => writeNote(made())));
-  // A word, a name or a short phrase can be looked up, where there is a model to ask. (Inside
-  // a highlight, it is the words selected that are looked up and asked about, not the whole
-  // of the highlight.)
+  // A word, a name or a short phrase can be looked up, where there is a model to ask, and
+  // heard on the same card; where there is none, it can be heard. (Inside a highlight, it is
+  // the words selected that are looked up and asked about, not the whole of the highlight.)
   const at = place ?? within ?? light;
   if (lookable(at)) {
-    node.append(tool('look', 'Look up', () => lookUp(range, at)));
+    if (canAsk()) node.append(tool('look', 'Look up', () => lookUp(range, at)));
+    else if (speakable(book)) node.append(tool('hear', 'Hear it', () => lookUp(range, at)));
   }
   // What is chosen can be asked about, in the chat beside the page.
   const ask = tool('', 'Ask about this', () => (getSelection().removeAllRanges(), askAbout(at.text)));
@@ -5119,7 +5125,7 @@ function openPicker(range, place, light, within) {
 let pressed = false; // the pointer went down on the page
 document.addEventListener('mousedown', (e) => {
   if (picker && !picker.contains(e.target)) closePicker();
-  pressed = e.button === 0 && $('page').contains(e.target);
+  pressed = e.button === 0 && !aloud?.on && $('page').contains(e.target); // (while it is read aloud, there is only clicking on it: aloud.js)
 }, true);
 document.addEventListener('mouseup', (e) => {
   if (!pressed || !book) return;
@@ -5163,6 +5169,7 @@ function layNotes() {
 function layNow() {
   cancelAnimationFrame(laying);
   drawDaubs();
+  laySpoken(true);
   const reading = $('reading');
   const frame = reading.getBoundingClientRect();
   // The column of text: the page, within its side margins.
@@ -5227,6 +5234,7 @@ function layNow() {
 
 /** Opens a highlight's note for writing, in its place in the margin. */
 function writeNote(light) {
+  pauseAloud(); // (the page is not turned under it)
   if (writing) wrote();
   writing = light;
   layNow();
@@ -5293,11 +5301,11 @@ const MOST_LOOKED = 5; // words: more is a passage, not something to look up
 /** The words of a stretch of the page ({ section, start, end }), each gap in them one space. */
 const wordsAt = (at) => linesOf(rootOf(at.section)).text.slice(at.start, at.end).replace(/\s+/g, ' ').trim();
 
-/** Whether a stretch of the page can be looked up: a few words, and a model to ask. */
+/** Whether a stretch of the page is a few words, which can be looked up (with a model to ask) or heard. */
 function lookable(at) {
   if (!at) return false;
   const words = wordsAt(at);
-  return Boolean(words) && words.length <= 80 && words.split(' ').length <= MOST_LOOKED && canAsk();
+  return Boolean(words) && words.length <= 80 && words.split(' ').length <= MOST_LOOKED;
 }
 
 /** What was said of some words, as the card shows it: plain, on one run of lines, and no
@@ -5336,6 +5344,7 @@ function lookUp(range, at) {
   const key = 'look' + Date.now();
   const place = [book.item.id, at.section, at.start, at.end, words].join('\n');
   const kept = meanings.get(place);
+  const asks = canAsk();
   const node = el('div', 'notepop lookup');
   node.setAttribute('role', 'note');
   const said = el('p', 'lookup-said');
@@ -5345,7 +5354,21 @@ function lookUp(range, at) {
     said.setAttribute('aria-busy', 'true'); // (read out once it is whole, not a word at a time)
     said.append(tick());
   }
-  node.append(el('p', 'lookup-words', words), said);
+  const head = el('p', 'lookup-words', words);
+  node.append(head);
+  if (asks) node.append(said);
+  else node.classList.add('bare'); // (as wide as the words)
+  // The words can be heard. (The word on either side can settle how one is said: "to read", "had read".)
+  let hears = null;
+  if (speakable(book)) {
+    const beside = (text) => text.match(/[\p{L}'’]+/u)?.[0] ?? '';
+    const before = all.slice(Math.max(0, at.start - 40), at.start).match(/([\p{L}'’]+)\s*$/u)?.[1] ?? '';
+    hears = hearButton({ text: words, before, after: beside(all.slice(at.end, at.end + 40).trimStart()) }, (line) => {
+      if (line) head.after(line);
+      set();
+    });
+    head.append('\u2060', hears); // (kept on the line of the last word)
+  }
   const reading = $('reading');
   reading.append(node);
   // (Which side it is on is settled once, for a card as tall as it is likely to get, so that
@@ -5373,8 +5396,10 @@ function lookUp(range, at) {
     const area = reading.getBoundingClientRect();
     return [...drawn(), node.getBoundingClientRect()].some((box) => box.bottom > area.top && box.top < area.bottom);
   };
-  let asking = !kept;
+  let asking = asks && !kept;
   noter = { node, link: null, seen, shut: () => asking && window.api.connections.cancel(key) };
+  if (hears) window.api.voice.wake(voiceNow().id); // (so that it answers at once)
+  if (!asks) return hears.click(); // (it was only to be heard)
   if (kept) return;
   // What has come of it is shown once for each frame of the screen, however fast it comes.
   let so = '';
@@ -7174,6 +7199,43 @@ function settings() {
   aim.append(aims, markButton('Change goal', 'pen-line', openGoal));
   const places = el('div', 'set-buttons');
   places.append(reveal, mover);
+  // The voice that reads aloud: which, from a menu, and a button to hear it. All of them come
+  // in one download, which is asked for in the menu; how far it has got is said beside it.
+  const voices = el('button', 'set-button select voice-pick');
+  voices.type = 'button';
+  const voiceName = el('span');
+  const voiceArrow = el('span', 'menu-icon');
+  voiceArrow.dataset.icon = 'down';
+  voices.append(voiceName, voiceArrow);
+  const hears = hearButton({ get text() { return `Hello, I’m ${voiceNow().name}. Shall we read something?`; } });
+  hears.className = 'set-button round hear';
+  hears.dataset.tip = 'Hear it';
+  voices.addEventListener('click', () => {
+    if (menu?.owner === voices) return closeMenu();
+    const wanted = voiced.state === 'none' || voiced.state === 'failed';
+    openMenu([
+      ...(wanted ? [{ name: 'Download voices', icon: 'download', page: `${voiced.size} MB`, run: () => window.api.voice.get() }, null] : []),
+      ...['American', 'British'].flatMap((from) => [from, ...VOICES.filter((one) => one.from === from).map((one) => ({
+        name: one.name,
+        on: one === voiceNow(),
+        indent: 1,
+        run: () => {
+          localStorage.setItem('voice', one.id);
+          sync();
+          if (voiced.state === 'ready') stopUttering(), hears.click(); // (chosen by ear)
+        },
+      }))]),
+    ], voices);
+  });
+  const voiceComing = el('span', 'set-value voice-coming');
+  syncs.push(() => {
+    voiceName.textContent = voiceNow().name;
+    hears.hidden = voiced.state !== 'ready';
+    voiceComing.textContent = voiced.state === 'fetching' ? `Downloading ${Math.floor((voiced.part ?? 0) * 100)}%` : voiced.state === 'failed' ? 'Couldn’t download' : '';
+    voiceComing.hidden = !voiceComing.textContent;
+  });
+  const voicing = el('div', 'set-buttons');
+  voicing.append(voiceComing, hears, voices);
 
   // Intelligence: the ways to a model, and the model that answers (assistant.js for ChatGPT,
   // connections.js for the rest and for the choice). As in Storm: a connection not yet held
@@ -7375,6 +7437,7 @@ function settings() {
       row('Books', text('reading', READINGS)),
       row('Articles', text('readingArticles', READINGS)),
       row('Daily goal', aim),
+      row('Voice', voicing),
     ),
     minds,
     foot,
@@ -7383,6 +7446,9 @@ function settings() {
   settled = sync;
   return page;
 }
+
+// (How much of the voice has come is shown as it comes.)
+voiceWaits.add(() => tab.settings && !open && settled?.());
 
 // With no theme chosen for reading, the one ringed is the app's own, which can change.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tab.settings && settled?.());
@@ -7745,6 +7811,7 @@ window.addEventListener('keydown', (e) => {
   else if (panel) closePanel(); // or the text panel,
   else if (finder || find) endFind(); // or find: its panel, and what it marked on the page,
   else if (lister) closeLights(); // or the list of highlights,
+  else if (aloud) closeAloud(); // or the voice reading aloud,
   else if (talk) closeChat(); // or the chat,
   else if (wall) {
     e.preventDefault();

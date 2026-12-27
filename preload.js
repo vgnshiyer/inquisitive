@@ -97,6 +97,22 @@ contextBridge.exposeInMainWorld('api', {
     page: () => ipcRenderer.send('connections:page'),
   },
 
+  // The voice that reads aloud (voice.js), which speaks on this Mac.
+  voice: {
+    /** Whether it is here: { state: 'none' | 'fetching' | 'ready' | 'failed', part, size } (part from 0 to 1 while it is fetched; size in MB). */
+    state: () => ipcRenderer.invoke('voice:state'),
+    /** Fetch it. */
+    get: () => ipcRenderer.send('voice:get'),
+    /** Hear how fetching it is going: the same as `state` gives. */
+    onState: (hear) => ipcRenderer.on('voice:state', (event, state) => hear(state)),
+    /** Have it say something: `what` is { text, voice, speed }, and for a word by itself the words on either side of it ({ before, after }). Gives { sound, rate, words: [{ at, to, from, until }] } (the sound as 16-bit samples; each word's place in the text, and when it is said in seconds), { why }, or { hushed } if it was called off. */
+    say: (what) => ipcRenderer.invoke('voice:say', what),
+    /** Have it ready to answer at once, in a voice. */
+    wake: (voice) => ipcRenderer.send('voice:wake', voice),
+    /** Call off whatever is still to be said. */
+    hush: () => ipcRenderer.send('voice:hush'),
+  },
+
   // The chats (chats.js): what was asked about what you read, and answered, kept in the library.
   chats: {
     /** The chats about an item (its file), the one last added to first; all of them if none is named. */

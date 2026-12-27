@@ -8,6 +8,7 @@ const library = require('./library.js');
 const assistant = require('./assistant.js');
 const chats = require('./chats.js');
 const connections = require('./connections.js');
+const voice = require('./voice.js');
 
 // A test run can keep its window off the screen (INQUISITIVE_HEADLESS=1), so it does not get
 // in the way of whoever is at the Mac.
@@ -71,6 +72,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) event.preventDefault();
   });
+  if (headless) win.webContents.setAudioMuted(true); // (a test run makes no sound)
   win.on('closed', () => {
     win = null;
   });
@@ -195,7 +197,9 @@ const fetched = (url, into, heard) => new Promise((done, failed) => {
   const stop = (error) => (clearTimeout(quiet), failed(error));
   request.on('response', (response) => {
     if (response.statusCode !== 200) return request.abort(), stop(new Error(`answered ${response.statusCode}`));
-    const whole = Number([response.headers['content-length']].flat()[0]) || 0;
+    // (Sent compressed, its length is given as it was sent, which is not how much comes out: then it is not gone by.)
+    const packed = /gzip|br|deflate|zstd/.test(String(response.headers['content-encoding'] ?? ''));
+    const whole = packed ? 0 : Number([response.headers['content-length']].flat()[0]) || 0;
     const file = fs.createWriteStream(into);
     let got = 0;
     file.on('error', (error) => (request.abort(), stop(error)));
@@ -332,6 +336,7 @@ app.whenReady().then(() => {
   assistant.listen();
   connections.listen();
   chats.listen();
+  voice.listen({ fetched, tell: (state) => win?.webContents.send('voice:state', state) });
   // The menu bar is the usual one, but for View: the window is not a page to load again, so
   // it has no Reload and no Force Reload, and Command-R does nothing.
   Menu.setApplicationMenu(

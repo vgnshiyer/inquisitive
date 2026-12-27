@@ -474,6 +474,7 @@ body[data-rail='wide'] #rail-toggle .icon { mask-image: url(icons/panel-left-ope
 [data-tool='lights'] .icon { mask-image: url(icons/highlighter-linear.svg); }
 [data-tool='contents'] .icon { mask-image: url(icons/list-linear.svg); }
 [data-tool='text'] .icon { mask-image: url(icons/text-square-linear.svg); }
+[data-tool='listen'] .icon { mask-image: url(icons/headphones-round-linear.svg); }
 
 body[data-screen='reading'] #rail-toggle {
   display: none;
@@ -5425,8 +5426,14 @@ label.filing-row {
   width: min(320px, calc(100vw - 24px));
 }
 
+.notepop.lookup.bare {
+  width: max-content;
+}
+
 /* In the row of colours, the way to it: a question in a speech bubble. */
 .menu-icon[data-icon='look'] { mask-image: url(icons/chat-round-question-mark-bold.svg); }
+.menu-icon[data-icon='download'] { mask-image: url(icons/download-minimalistic-bold.svg); }
+.menu-icon[data-icon='hear'] { mask-image: url(icons/volume-loud-bold.svg); }
 
 .lookup-words {
   font-weight: 500;
@@ -5444,6 +5451,235 @@ label.filing-row {
 .notepop .lookup-said .tick {
   margin: 0;
   font-size: 18px;
+}
+
+/* ---------- the voice ---------- */
+/* After the words on the card, and in Settings: the speaker that says them. It is in the ink
+   while it does, and comes and goes until it has begun, if that takes long enough to notice. */
+.hear .menu-icon {
+  mask-image: url(icons/volume-loud-bold.svg);
+}
+
+.lookup-words .hear {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0 -4px 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+  transition: color 0.2s ease;
+}
+
+.lookup-words .hear .menu-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.lookup-words .hear:hover {
+  color: var(--ink);
+}
+
+.hear[data-now='wait'],
+.hear[data-now='on'],
+.lookup-words .hear:is([data-now='wait'], [data-now='on']) {
+  color: var(--ink);
+}
+
+.hear[data-now='wait'] .menu-icon {
+  animation: hear-wait 0.9s ease 0.25s infinite alternate;
+}
+
+@keyframes hear-wait {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* Where the voice is wanted and is not here yet: what there is to do about it, on one line. */
+.voice-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 30px;
+  color: var(--soft);
+  font: 400 13px / 18px var(--font);
+}
+
+.voice-line .set-button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.lookup-words + .voice-line {
+  margin-top: 6px;
+}
+
+.voice-part {
+  color: var(--muted);
+  font: 400 12px / 18px var(--font-mono);
+}
+
+.voice-coming {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What reads aloud is seen to by a small bar at the foot of the page, in the middle of it, in
+   place of the page's number; it goes out of sight while the voice reads and the pointer is
+   still (aloud.js). It is named so that a page is turned under it, and not over. */
+.player {
+  position: fixed;
+  z-index: 6;
+  bottom: 12px;
+  left: calc((100vw - var(--chat-now)) / 2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 21px;
+  background: var(--raised);
+  box-shadow: var(--shadow-small);
+  color: var(--ink);
+  transform: translateX(-50%);
+  transition: opacity 0.35s ease;
+  view-transition-name: player;
+}
+
+.player.waiting {
+  gap: 8px;
+  min-width: 288px; /* (its cross stays where it is as the line changes, and never comes under a pointer that pressed the button) */
+  padding-left: 16px;
+}
+
+.player.waiting .voice-line {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.player.still {
+  opacity: 0;
+}
+
+.player .tool {
+  border-radius: 50%;
+}
+
+.player .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.player [data-does='play'] .icon { mask-image: url(icons/play-bold.svg); }
+.player [data-does='pause'] .icon { mask-image: url(icons/pause-bold.svg); }
+.player [data-does='close'] .icon { mask-image: url(icons/close-linear.svg); }
+
+.player :is([data-does='play'], [data-does='pause']) {
+  color: var(--ink);
+}
+
+.player .tick {
+  font-size: 18px;
+}
+
+.player-speed,
+.player-back {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--soft);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.player-speed {
+  min-width: 52px;
+  font: 500 13px / 1 var(--font-mono);
+  letter-spacing: 0;
+}
+
+.player-back {
+  color: var(--ink);
+  font: 400 13px / 1 var(--font);
+  white-space: nowrap;
+}
+
+.player-back[hidden] {
+  display: none;
+}
+
+.player-speed:hover,
+.player-speed[aria-expanded='true'],
+.player-back:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+#folio {
+  transition: opacity 0.35s ease;
+}
+
+#reading.listening #folio {
+  opacity: 0;
+}
+
+/* (Its menu of speeds is as narrow as they are.) */
+.menu.slim {
+  min-width: 76px;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}
+
+/* What is being said: a faint wash of the ink behind its sentence, and the word turned about,
+   the paper's colour on the ink. They are moved, not faded: the voice does not wait for them. */
+#spoken {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+#spoken > div > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+#spoken > .spoken-word > div {
+  border-radius: 4px;
+  background: var(--ink);
+}
+
+#page::highlight(spoken) { color: var(--paper); }
+#page::highlight(spoken-boxed) { background-color: var(--ink); color: var(--paper); }
+
+#spoken.over-words {
+  z-index: 1;
+}
+
+#spoken.over-words > .spoken-word {
+  display: none;
+}
+
+/* (While it is read aloud, nothing on the page is selected; a word can be clicked, to go on from there.) */
+#page.spoken-to {
+  cursor: default;
+}
+
+#page [data-say] {
+  cursor: pointer;
 }
 
 /* ---------- an item's details ---------- */
@@ -5705,7 +5941,7 @@ label.filing-row {
   height: 100%;
   padding-top: var(--leaf-top);
   padding-bottom: var(--leaf-foot);
-  clip-path: inset(0 40px); /* to the column of text: the page's side margins are its own */
+  clip-path: inset(0 36px); /* to the column of text, and what is drawn behind a word at its edge: the page's side margins are its own */
 }
 
 #page.paged .part {
@@ -5863,6 +6099,7 @@ body[data-screen='reading'] #mist {
 }
 
 ::view-transition-old(bar),
+::view-transition-old(player),
 ::view-transition-old(mist) {
   display: none;
 }

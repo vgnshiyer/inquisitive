@@ -87,10 +87,11 @@ const Article = (() => {
       contents its headings, if it has more than one. */
   async function open(item) {
     const text = await window.api.library.text(item.file, PAGE);
-    const headings = [...new DOMParser().parseFromString(text, 'text/html').body.querySelectorAll('h2[id], h3[id]')].filter((heading) => words(heading.textContent));
+    const page = new DOMParser().parseFromString(text, 'text/html');
+    const headings = [...page.body.querySelectorAll('h2[id], h3[id]')].filter((heading) => words(heading.textContent));
     const top = headings.some((heading) => heading.localName === 'h2') ? 2 : 3;
     const toc = headings.map((heading) => ({ title: words(heading.textContent), section: 0, place: heading.id, depth: Number(heading.localName[1]) - top }));
-    return { title: item.title, author: item.author, sections: [{ path: PAGE, size: text.length || 1 }], toc: toc.length > 1 ? toc : [] };
+    return { title: item.title, author: item.author, language: page.documentElement.lang, sections: [{ path: PAGE, size: text.length || 1 }], toc: toc.length > 1 ? toc : [] };
   }
 
   /** The picture an article's card shows: the first in it large enough to be one (not a
