@@ -2,6 +2,15 @@
 
 What changed in each version, the newest first. The app shows this list: “What’s new” at the foot of Settings.
 
+## 0.2.28 - 2026-12-26
+
+Books and articles can be read aloud.
+
+- Read aloud: the headphones in the reader's top bar read a book or an article to you from the page you are on. The word being said is marked, with its sentence, and the pages turn by themselves. Space pauses and goes on, and there are speeds from 0.8× to 2×.
+- Read aloud: while it reads, click a word to go on from there. Pause it to select or highlight.
+- Look up: a speaker beside the word says it.
+- Settings: six voices to choose from, American and British. They are fetched once, the first time you want them (112 MB), and then speak on your Mac. They read English; PDFs are not read aloud yet.
+
 ## 0.2.27 - 2026-12-24
 
 A window of glass, in place of the wallpaper.
